@@ -1,0 +1,170 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSAppleEventsUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo nutzt dies, um Songs in Spotify und Apple Music abzuspielen, anzuhalten und zu überspringen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo uses this to play, pause and skip songs in Spotify and Apple Music."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo usa esto para reproducir, pausar y saltar canciones en Spotify y Apple Music."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo s’en sert pour lire, mettre en pause et passer des morceaux dans Spotify et Apple Music."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo lo usa per riprodurre, mettere in pausa e saltare i brani in Spotify e Apple Music."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo usa isto para tocar, pausar e pular músicas no Spotify e no Apple Music."
+          }
+        }
+      }
+    },
+    "NSCalendarsFullAccessUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo zeigt deine Termine und erinnert dich vor Meetings. Dein Kalender wird nie verändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo shows your events and reminds you before meetings. It never changes your calendar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo muestra tus eventos y te avisa antes de las reuniones. Nunca cambia tu calendario."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo affiche vos événements et vous prévient avant les réunions. Il ne modifie jamais votre calendrier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo mostra i tuoi eventi e ti avvisa prima delle riunioni. Non modifica mai il calendario."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo mostra seus eventos e avisa antes das reuniões. Ele nunca altera seu calendário."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo zeigt dir dein Bild vor einem Anruf. Es bleibt auf diesem Mac und wird nie gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo shows you yourself before a call. The picture stays on this Mac and is never saved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo te muestra cómo te ves antes de una llamada. La imagen se queda en este Mac y nunca se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo vous montre votre image avant un appel. Elle reste sur ce Mac et n’est jamais enregistrée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo ti mostra come appari prima di una chiamata. L’immagine resta su questo Mac e non viene mai salvata."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo mostra você antes de uma chamada. A imagem fica neste Mac e nunca é salva."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo zeigt dir vor einem Anruf, wie laut du bist. Der Ton bleibt auf diesem Mac und wird nie gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo shows how loud you are before a call. The sound stays on this Mac and is never saved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo muestra el volumen de tu voz antes de una llamada. El sonido se queda en este Mac y nunca se guarda."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo montre le volume de votre voix avant un appel. Le son reste sur ce Mac et n’est jamais enregistré."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo mostra quanto è forte la tua voce prima di una chiamata. L’audio resta su questo Mac e non viene mai salvato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo mostra o volume da sua voz antes de uma chamada. O som fica neste Mac e nunca é salvo."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

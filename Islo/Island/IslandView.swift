@@ -1,0 +1,208 @@
+import SwiftUI
+
+struct IslandView: View {
+    let model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hangs: Bool { model.metrics.style == .notch }
+
+    private var movement: Animation {
+        if reduceMotion { return Motion.reduced }
+        switch model.face {
+        case .open: return Motion.open
+        case .alert: return Motion.morph
+        case .idle, .compact: return Motion.close
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if let bubble = model.bubble {
+                BubbleView(kind: bubble, diameter: model.bubbleDiameter, core: model.core)
+                    .onTapGesture { model.open(bubble) }
+                    .offset(x: model.layout.size.width / 2 + IslandModel.bubbleGap + model.bubbleDiameter / 2,
+                            y: (model.metrics.closedSize.height - model.bubbleDiameter) / 2)
+                    .transition(reduceMotion ? .opacity : .split)
+                    .id(bubble)
+            }
+            island
+        }
+        .padding(.top, model.metrics.topInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(movement, value: model.layoutKey)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var island: some View {
+        let layout = model.layout
+        let shape = IslandShape(hangs: hangs, flare: layout.flare, radius: layout.radius)
+
+        return ZStack(alignment: .top) {
+            shape.fill(.black)
+                .shadow(color: .black.opacity(model.isOpen ? 0.45 : 0), radius: 18, y: 8)
+
+            content
+                .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+                .overlay { MusicHero(model: model) }
+                .clipShape(shape)
+        }
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+        .contentShape(shape)
+        .onTapGesture {
+            if !model.isOpen, model.core.hub.alert?.waitsForAnswer != true { model.open() }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let transition = AnyTransition.island(reduceMotion: reduceMotion)
+        switch model.face {
+        case .idle:
+            Color.clear.accessibilityLabel("Islo")
+        case .compact(let kind):
+            CompactView(kind: kind, model: model)
+                .id(kind)
+                .transition(transition)
+        case .alert(let alert):
+            AlertView(alert: alert, model: model)
+                .id(alert)
+                .transition(transition)
+        case .open:
+            OpenView(model: model)
+                .transition(transition)
+        }
+    }
+}
+
+// MARK: - Compact
+
+struct CompactView: View {
+    let kind: ActivityKind
+    let model: IslandModel
+
+    var body: some View {
+        let ear = model.earWidth(kind)
+        HStack(spacing: 0) {
+            leading.frame(width: ear)
+            Color.clear.frame(width: model.metrics.compactGap)
+            trailing.frame(width: ear)
+        }
+        .frame(height: model.metrics.closedSize.height)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var leading: some View {
+        switch kind {
+        case .timer: TimerRing(timer: model.core.timer, diameter: 18)
+        case .battery: ChargingBolt(battery: model.core.battery, size: 15)
+        case .calendar: MeetingIcon(calendar: model.core.calendar, size: 13)
+        case .mirror: CallMicrophone(audio: model.core.audio, size: 14)
+        case .todo: Image(systemName: "checklist").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+        case .shelf: Image(systemName: "tray.full.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+        case .music: Color.clear // Drawn by MusicHero, which carries it into the open card.
+        case .markets: PinnedMarketLabel(markets: model.core.markets)
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        switch kind {
+        case .timer:
+            CountdownText(timer: model.core.timer, size: 13, color: model.core.timer.tint)
+        case .battery:
+            BatteryNumber(battery: model.core.battery)
+                .font(.system(size: 13, weight: .semibold))
+        case .calendar: MeetingCountdown(calendar: model.core.calendar)
+        case .mirror: CallLength(audio: model.core.audio)
+        case .todo: count(model.core.todos.openCount)
+        case .shelf: count(model.core.shelf.items.count)
+        case .music: Color.clear
+        case .markets: PinnedMarketChange(markets: model.core.markets)
+        }
+    }
+
+    private func count(_ number: Int) -> some View {
+        Text("\(number)").font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
+            .contentTransition(.numericText(value: Double(number)))
+            .animation(Motion.digits, value: number)
+    }
+}
+
+/// The small circle beside the island when a second activity is running.
+struct BubbleView: View {
+    let kind: ActivityKind
+    let diameter: CGFloat
+    let core: AppCore
+
+    var body: some View {
+        Circle().fill(.black)
+            .overlay {
+                switch kind {
+                case .timer: TimerRing(timer: core.timer, diameter: diameter * 0.56)
+                case .battery: BatteryRing(battery: core.battery, diameter: diameter * 0.66)
+                case .calendar: MeetingIcon(calendar: core.calendar, size: diameter * 0.4)
+                case .mirror: CallMicrophone(audio: core.audio, size: diameter * 0.44)
+                case .todo: Image(systemName: "checklist").font(.system(size: diameter * 0.4, weight: .semibold)).foregroundStyle(.white)
+                case .shelf: Image(systemName: "tray.full.fill").font(.system(size: diameter * 0.4, weight: .semibold)).foregroundStyle(.white)
+                case .music: ArtworkView(music: core.music, side: diameter * 0.64, isRound: true)
+                case .markets: MarketTrendIcon(markets: core.markets, size: diameter * 0.44)
+                }
+            }
+            .frame(width: diameter, height: diameter)
+            .contentShape(.circle)
+            .accessibilityLabel(kind.title)
+    }
+}
+
+// MARK: - Open
+
+struct OpenView: View {
+    let model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabStrip(model: model)
+            ZStack(alignment: .top) {
+                card
+                    .id(model.tab)
+                    .transition(.page(forward: model.movesForward, reduceMotion: reduceMotion))
+            }
+            .frame(height: model.bodyHeight(model.tab), alignment: .top)
+        }
+        .frame(width: model.metrics.openWidth)
+        .background(alignment: .top) {
+            if model.tab == .timer && model.core.timer.isActive {
+                TimerEdge(timer: model.core.timer, hangs: model.metrics.style == .notch, radius: model.layout.radius)
+                    .frame(width: model.metrics.openWidth, height: model.metrics.stripHeight + model.bodyHeight(.timer))
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var card: some View {
+        switch model.tab {
+        case .music: MusicCard(music: model.core.music)
+        case .timer: TimerCard(timer: model.core.timer, settings: model.core.settings)
+        case .calendar: CalendarCard(calendar: model.core.calendar) { model.join($0) }
+        case .mirror: MirrorCard(camera: model.core.camera, audio: model.core.audio, calendar: model.core.calendar) { model.join($0) }
+        case .todo: TodoCard(model: model)
+        case .shelf: ShelfCard(shelf: model.core.shelf)
+        case .markets: MarketCard(markets: model.core.markets)
+        case .battery:
+            MacCard(style: model.macStyle, battery: model.core.battery, system: model.core.system) { model.toggleMacDetails() }
+        }
+    }
+}
+
+enum Palette {
+    static let purple = Color(red: 0.72, green: 0.5, blue: 1)
+    static let blue = Color(red: 0.2, green: 0.56, blue: 1)
+    static let orange = Color(red: 1, green: 0.62, blue: 0.1)
+    static let green = Color(red: 0.2, green: 0.85, blue: 0.42)
+    static let red = Color(red: 1, green: 0.27, blue: 0.23)
+    static let yellow = Color(red: 1, green: 0.82, blue: 0.2)
+    static let secondary = Color.white.opacity(0.55)
+}
