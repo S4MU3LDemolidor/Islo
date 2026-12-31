@@ -3,7 +3,7 @@ import AppKit
 /// Taps felt through the trackpad. macOS offers no strength control, so Strong is a quick burst of firm taps.
 enum Haptics {
     nonisolated enum Strength: String, CaseIterable, Sendable { case off, light, strong }
-    nonisolated enum Moment: Sendable { case open, dialTick }
+    nonisolated enum Moment: Sendable { case hover, open, dialTick }
 
     nonisolated struct Tap: Equatable, Sendable {
         var delay: Double
@@ -16,6 +16,8 @@ enum Haptics {
         case (.light, _): [Tap(delay: 0, pattern: .alignment)]
         // The dial ticks many times a second, so a burst per minute would blur together.
         case (.strong, .dialTick): [Tap(delay: 0, pattern: .levelChange)]
+        // Touching the island comes just before opening it, so it stays the smaller of the two.
+        case (.strong, .hover): [Tap(delay: 0, pattern: .levelChange)]
         case (.strong, .open): [0, 0.045, 0.09].map { Tap(delay: $0, pattern: .levelChange) }
         }
     }

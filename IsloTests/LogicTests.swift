@@ -93,6 +93,12 @@ struct HapticsTests {
         #expect(Haptics.taps(for: .dialTick, strength: .strong).count == 1)
     }
 
+    @Test func touchingTheIslandIsOneTapSoOpeningStillFeelsBigger() {
+        #expect(Haptics.taps(for: .hover, strength: .off).isEmpty)
+        #expect(Haptics.taps(for: .hover, strength: .light).count == 1)
+        #expect(Haptics.taps(for: .hover, strength: .strong) == [.init(delay: 0, pattern: .levelChange)])
+    }
+
     @Test func dialTicksOnlyWhenTheMinuteChanges() {
         let timer = TimerEngine(defaults: freshDefaults())
         var ticks = 0

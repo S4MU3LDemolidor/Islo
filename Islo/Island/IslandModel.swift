@@ -198,6 +198,7 @@ final class IslandModel: TourStage {
             pendingClose?.cancel()
             guard !isOpen, core.tour.card(on: self) == nil, core.hub.alert?.waitsForAnswer != true else { return }
             isHinted = true
+            Haptics.play(.hover, strength: core.settings.haptics)
             guard core.settings.openGesture == .hover else { return }
             let target = overBubble ? bubble : nil
             pendingOpen = after(0.2) { $0.open(target) }
