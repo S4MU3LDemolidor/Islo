@@ -14,6 +14,9 @@ echo "Building…"
 xcodebuild -project Islo.xcodeproj -scheme Islo -configuration Release -derivedDataPath "$work/build" \
   ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build > "$work/build.log" 2>&1 || { grep -E "error:" "$work/build.log" >&2 || tail -20 "$work/build.log" >&2; exit 1; }
 app=$work/build/Build/Products/Release/Islo.app
+# The build leaves the folders of this Mac inside the app, account name included. Nobody needs those.
+strip -S -x "$app/Contents/MacOS/Islo" 2>/dev/null
+if LC_ALL=C grep -aq "$HOME" "$app/Contents/MacOS/Islo"; then echo "The app still contains $HOME." >&2; exit 1; fi
 # One certificate for every version, so macOS keeps the permissions people gave to the last one.
 Release/signing.sh "$app"
 codesign --verify --deep --strict "$app"

@@ -2,14 +2,14 @@ import SwiftUI
 
 /// Where each icon sits at the top of the open island. On a notched screen they go either side of the camera.
 nonisolated struct TabSlots: Equatable, Sendable {
-    static let button: CGFloat = 26
+    static let button: CGFloat = 25
     static let margin: CGFloat = 20
 
     let width: CGFloat
     let count: Int
     let splits: Bool
 
-    var leading: Int { splits ? min(4, (count + 1) / 2) : count }
+    var leading: Int { splits ? (count + 1) / 2 : count }
     var gear: CGFloat { width - Self.margin - Self.button / 2 }
 
     func center(_ index: Int) -> CGFloat {
@@ -57,11 +57,11 @@ struct TabStrip: View {
     var body: some View {
         let tabs = model.tabs
         let metrics = model.metrics
-        let slots = TabSlots(width: metrics.openWidth, count: tabs.count, splits: metrics.style == .notch)
+        let slots = TabSlots(width: model.openWidth, count: tabs.count, splits: metrics.style == .notch)
         let y = (metrics.stripHeight + (metrics.style == .notch ? 4 : 8)) / 2
         ZStack(alignment: .topLeading) {
             if let index = tabs.firstIndex(of: model.tab) {
-                Capsule().fill(.white.opacity(0.16))
+                Capsule().fill(Palette.accent.opacity(ThemeStore.shared.theme == .black ? 0.16 : 0.26))
                     .frame(width: TabSlots.button, height: 22)
                     .position(x: dragged == model.tab ? dragX : slots.center(index), y: y)
             }
@@ -80,13 +80,16 @@ struct TabStrip: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.45))
                     .frame(width: TabSlots.button, height: 22)
+                    .overlay(alignment: .topTrailing) {
+                        if model.core.updates.newer != nil { Circle().fill(Palette.green).frame(width: 6, height: 6).offset(x: -3, y: 2) }
+                    }
             }
             .buttonStyle(IslandButtonStyle())
             .accessibilityLabel(L("Settings"))
             .help(L("Settings"))
             .position(x: slots.gear, y: y)
         }
-        .frame(width: metrics.openWidth, height: metrics.stripHeight)
+        .frame(width: model.openWidth, height: metrics.stripHeight)
         .coordinateSpace(.named(Self.space))
     }
 
@@ -129,7 +132,7 @@ private struct TabIcon: View {
     var body: some View {
         Image(systemName: kind.symbol)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white.opacity(isSelected || isDragged ? 1 : isHovered ? 0.7 : 0.45))
+            .foregroundStyle(isSelected || isDragged ? Palette.accent : .white.opacity(isHovered ? 0.7 : 0.45))
             .frame(width: TabSlots.button, height: 22)
             .contentShape(.rect)
             .scaleEffect(isDragged ? 1.3 : isPressed ? 0.86 : isHovered ? 1.05 : 1)

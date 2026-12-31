@@ -89,9 +89,9 @@ struct ShelfCard: View {
 
     private func zone(isTargeted: Bool, isDashed: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        return shape.fill(isTargeted ? Palette.blue.opacity(0.35) : .white.opacity(0.07))
+        return shape.fill(isTargeted ? Palette.action.opacity(0.35) : .white.opacity(0.07))
             .overlay {
-                shape.strokeBorder(isTargeted ? Palette.blue : .white.opacity(isDashed ? 0.22 : 0),
+                shape.strokeBorder(isTargeted ? Palette.action : .white.opacity(isDashed ? 0.22 : 0),
                                    style: StrokeStyle(lineWidth: isTargeted ? 2 : 1.2, dash: isDashed && !isTargeted ? [5, 4] : []))
             }
     }

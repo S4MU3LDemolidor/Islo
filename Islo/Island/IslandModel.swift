@@ -82,6 +82,8 @@ final class IslandModel: TourStage {
 
     var tourHint: Tour.Step? { core.tour.hint(on: self) }
 
+    var openWidth: CGFloat { metrics.openWidth(icons: tabs.count) }
+
     var layout: IslandLayout {
         let closed = metrics.closedSize
         let isNotch = metrics.style == .notch
@@ -100,7 +102,7 @@ final class IslandModel: TourStage {
             result = IslandLayout(size: size, flare: isSlim ? 6 : 10, radius: isNotch ? (isSlim ? 13 : 26) : min(30, size.height / 2))
         case .open(let kind):
             result = IslandLayout(
-                size: CGSize(width: metrics.openWidth, height: metrics.stripHeight + bodyHeight(kind)),
+                size: CGSize(width: openWidth, height: metrics.stripHeight + bodyHeight(kind)),
                 flare: 12, radius: isNotch ? 34 : 38)
         case .tour(let step):
             result = IslandLayout(
@@ -125,22 +127,28 @@ final class IslandModel: TourStage {
         case .calendar: 62
         case .mirror: 64
         case .shelf, .todo: 44
+        case .clipboard: core.awake.end == nil ? 44 : 60
+        case .weather: 48
         case .markets: 88
         }
     }
 
     func bodyHeight(_ kind: ActivityKind) -> CGFloat {
         switch kind {
-        case .music: 132
+        case .music: 132 + (showsLyrics ? LyricsView.height : 0)
         case .timer: core.timer.isActive ? 122 : 150
         case .calendar: core.calendar.access == .granted ? 190 : 158
         case .mirror: 178
         case .todo: TodoCard.height(core.todos.items.count)
         case .shelf: 126
+        case .clipboard: ClipboardCard.height
+        case .weather: WeatherCard.height(hasForecast: core.weather.place != nil && core.weather.forecast != nil)
         case .markets: 166
         case .battery: macStyle.height(hasBattery: core.battery.hasBattery)
         }
     }
+
+    var showsLyrics: Bool { core.settings.showsLyrics && core.music.track != nil }
 
     var macStyle: MacStyle { showsMacDetails ? .detailed : core.settings.macStyle }
 
@@ -155,7 +163,9 @@ final class IslandModel: TourStage {
         case .charging, .lowBattery: return CGSize(width: 400, height: top + 66)
         case .timerFinished: return CGSize(width: 400, height: top + 84)
         case .meeting: return CGSize(width: 430, height: top + 78)
-        case .price, .focus, .headphones: return CGSize(width: 380, height: top + 66)
+        case .price, .focus, .headphones, .rain, .screenshot, .color: return CGSize(width: 380, height: top + 66)
+        case .fileReady, .update: return CGSize(width: 430, height: top + 70)
+        case .notice(let notice): return CGSize(width: 430, height: top + (notice.text.isEmpty ? 66 : 76))
         case .volume, .brightness:
             // One line, either side of the camera, so it doesn't cover what you're doing.
             let stretch: CGFloat = core.hub.levelHitsEnd ? 16 : 0
@@ -182,6 +192,7 @@ final class IslandModel: TourStage {
         let inside = overBubble || islandRect.contains(point)
         guard inside != isPointerInside else { return }
         isPointerInside = inside
+        core.hub.isHeld = inside
 
         if inside {
             pendingClose?.cancel()
@@ -319,6 +330,21 @@ final class IslandModel: TourStage {
         show(kind)
     }
 
+    // MARK: Messages
+
+    /// Clicking a message from an app opens that app.
+    func openNotice(_ notice: AppNotice) {
+        core.hub.dismissAlert()
+        guard let url = notice.bundleID.flatMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    /// Gets out of the way, because the color may be underneath.
+    func pickColor() {
+        close()
+        core.pickColor()
+    }
+
     // MARK: To-do
 
     /// Opens the list with the cursor in the field, or closes it when it's already there.
@@ -362,8 +388,8 @@ final class IslandModel: TourStage {
     /// Returns true when a list inside the card should scroll as well.
     func scrolled(dx: CGFloat, dy: CGFloat, began: Bool, isMomentum: Bool) -> Bool {
         guard isOpen else { return false }
-        // A full shelf scrolls sideways, so its pages turn with the buttons.
-        if tab == .shelf && core.shelf.items.count > 3 && abs(dx) >= abs(dy) { return true }
+        // A full shelf or clipboard scrolls sideways, so its pages turn with the buttons.
+        if ((tab == .shelf && core.shelf.items.count > 3) || (tab == .clipboard && core.clipboard.clips.count > 4)) && abs(dx) >= abs(dy) { return true }
         let hasList = (tab == .calendar && core.calendar.access == .granted) || (tab == .todo && core.todos.items.count > 4)
         turn(dx: dx, dy: hasList ? 0 : dy, began: began, isMomentum: isMomentum)
         return hasList && abs(dy) >= abs(dx)

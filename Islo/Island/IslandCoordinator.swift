@@ -37,7 +37,7 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
 
 final class IslandController {
     /// Large enough for the biggest card with the tour's bubble under it, and their shadows. It never resizes; only the shape inside does.
-    private static let canvas = CGSize(width: 640, height: 400)
+    private static let canvas = CGSize(width: 720, height: 420)
 
     let model: IslandModel
     let panel: IslandPanel
@@ -176,7 +176,7 @@ final class IslandCoordinator {
                 autoreleasepool {
                     model.rehearse(kind)
                     let view = NSHostingView(rootView: OpenView(model: model).environment(\.colorScheme, .dark))
-                    view.frame = NSRect(x: 0, y: 0, width: metrics.openWidth, height: 260)
+                    view.frame = NSRect(x: 0, y: 0, width: model.openWidth, height: 260)
                     view.layoutSubtreeIfNeeded()
                     if let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) { view.cacheDisplay(in: view.bounds, to: picture) }
                 }

@@ -26,7 +26,7 @@ struct CountdownText: View {
 }
 
 extension TimerEngine {
-    var tint: Color { pomodoro?.isBreak == true ? Palette.green : Palette.orange }
+    var tint: Color { pomodoro?.isBreak == true ? Palette.green : Palette.timer }
 }
 
 struct TimerRing: View {
@@ -163,7 +163,7 @@ struct TimerCard: View {
                 }
                 HStack(spacing: 5) {
                     ForEach(0..<plan.rounds, id: \.self) { round in
-                        Capsule().fill(Palette.orange).frame(width: 24, height: 6)
+                        Capsule().fill(Palette.timer).frame(width: 24, height: 6)
                         Capsule().fill(Palette.green).frame(width: round == plan.rounds - 1 ? 16 : 7, height: 6)
                     }
                 }
@@ -172,7 +172,7 @@ struct TimerCard: View {
                     .font(.system(size: 11.5)).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
-            RoundButton(symbol: "play.fill", label: L("Start focus session"), tint: .black, fill: Palette.orange, diameter: 62) {
+            RoundButton(symbol: "play.fill", label: L("Start focus session"), tint: .black, fill: Palette.timer, diameter: 62) {
                 timer.startPomodoro(plan)
             }
         }
@@ -195,7 +195,7 @@ struct TimerCard: View {
                 }
                 TimerDial(timer: timer)
             }
-            RoundButton(symbol: "play.fill", label: L("Start timer"), tint: .black, fill: Palette.orange, diameter: 62) {
+            RoundButton(symbol: "play.fill", label: L("Start timer"), tint: .black, fill: Palette.timer, diameter: 62) {
                 timer.start(TimeInterval(timer.draftMinutes * 60))
             }
         }
@@ -221,7 +221,7 @@ struct TimerDial: View {
                                startPoint: .leading, endPoint: .trailing)
             }
             .overlay(alignment: .top) {
-                Capsule().fill(Palette.orange).frame(width: 3, height: 24)
+                Capsule().fill(Palette.timer).frame(width: 3, height: 24)
             }
             .contentShape(Rectangle())
             .gesture(

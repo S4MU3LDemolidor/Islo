@@ -25,6 +25,21 @@ struct AlertView: View {
             focus(part).frame(width: 380, height: topRow > 0 ? 58 : 66).padding(.top, topRow)
         case .headphones(let name):
             headphones(name).frame(width: 380, height: topRow > 0 ? 58 : 66).padding(.top, topRow)
+        case .rain(let minutes):
+            rain(minutes).frame(width: 380, height: topRow > 0 ? 58 : 66).padding(.top, topRow)
+        case .screenshot(let url):
+            screenshot(url).frame(width: 380, height: topRow > 0 ? 58 : 66).padding(.top, topRow)
+        case .color(let color):
+            picked(color).frame(width: 380, height: topRow > 0 ? 58 : 66).padding(.top, topRow)
+        case .fileReady(let file):
+            ready(file).frame(width: 430, height: topRow > 0 ? 62 : 70).padding(.top, topRow)
+        case .update(let release):
+            update(release).frame(width: 430, height: topRow > 0 ? 62 : 70).padding(.top, topRow)
+        case .notice(let notice):
+            NoticeRow(notice: notice).frame(width: 430, height: (notice.text.isEmpty ? 66 : 76) - (topRow > 0 ? 8 : 0)).padding(.top, topRow)
+                .contentShape(.rect)
+                .onTapGesture { model.openNotice(notice) }
+                .accessibilityAddTraits(.isButton)
         case .volume:
             let audio = model.core.audio
             LevelRow(kind: .volume(isMuted: audio.isOutputMuted), value: audio.isOutputMuted ? 0 : audio.volume, label: L("Volume"), metrics: model.metrics)
@@ -81,11 +96,97 @@ struct AlertView: View {
         .padding(.trailing, 26)
     }
 
+    private func rain(_ minutes: Int) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: "cloud.rain.fill").symbolRenderingMode(.multicolor).font(.system(size: 25, weight: .semibold)).frame(width: 36)
+                .symbolEffect(.variableColor.iterative, options: .repeat(3))
+            lines(L("Rain in about \(minutes) min"), model.core.weather.place?.name ?? L("Weather"))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 26)
+    }
+
+    private func screenshot(_ url: URL) -> some View {
+        let shelf = model.core.shelf
+        let picture = shelf.items.last { $0.url == url.standardizedFileURL }.flatMap { shelf.thumbnails[$0.id] }
+        return HStack(spacing: 14) {
+            Group {
+                if let picture { Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit) } else { Color.white.opacity(0.1) }
+            }
+            .frame(width: 52, height: 38)
+            .clipShape(.rect(cornerRadius: 6, style: .continuous))
+            lines(L("Screenshot on the shelf"), L("Open the island to drag it anywhere"))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private func picked(_ color: HexColor) -> some View {
+        HStack(spacing: 14) {
+            RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(color)).frame(width: 38, height: 38)
+                .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.white.opacity(0.25)) }
+            lines(model.core.settings.colorStyle.text(for: color), L("Copied, ready to paste"))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 26)
+    }
+
+    private func ready(_ file: ReadyFile) -> some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path)).resizable().frame(width: 40, height: 40).accessibilityHidden(true)
+            lines(file.count > 1 ? L("\(file.count) files are ready") : file.url.lastPathComponent,
+                  file.count > 1 ? file.url.deletingLastPathComponent().lastPathComponent : L("Ready in \(file.url.deletingLastPathComponent().lastPathComponent)"))
+            Spacer(minLength: 8)
+            RoundButton(symbol: "xmark", label: L("Dismiss"), diameter: 36) { model.core.hub.dismissAlert() }
+            if file.count == 1 {
+                RoundButton(symbol: "tray.and.arrow.down.fill", label: L("Put it on the shelf"), diameter: 36) {
+                    model.core.shelf.add([file.url])
+                    model.open(.shelf)
+                }
+            }
+            RoundButton(symbol: "folder.fill", label: L("Show in Finder"), tint: .black, fill: Palette.accent, diameter: 36) {
+                model.core.hub.dismissAlert()
+                NSWorkspace.shared.activateFileViewerSelecting([file.url])
+            }
+        }
+        .padding(.leading, 24)
+        .padding(.trailing, 20)
+    }
+
+    private func update(_ release: Release) -> some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 42, height: 42).accessibilityHidden(true)
+            lines(L("Islo \(release.version) is here"), L("You have \(UpdateChecker.version)"))
+            Spacer(minLength: 8)
+            RoundButton(symbol: "xmark", label: L("Dismiss"), diameter: 36) { model.core.hub.dismissAlert() }
+            RoundButton(symbol: "list.bullet", label: L("See what's new"), diameter: 36) {
+                model.core.hub.dismissAlert()
+                NSWorkspace.shared.open(release.page)
+            }
+            Button {
+                model.core.hub.dismissAlert()
+                NSWorkspace.shared.open(release.download)
+            } label: {
+                Text(L("Get it"))
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 15)
+                    .frame(height: 36)
+                    .background(Palette.accent, in: .capsule)
+            }
+            .buttonStyle(IslandButtonStyle())
+        }
+        .padding(.leading, 22)
+        .padding(.trailing, 20)
+    }
+
     private func focus(_ part: Pomodoro?) -> some View {
         HStack(spacing: 14) {
             Image(systemName: part == nil ? "checkmark.seal.fill" : part?.isBreak == true ? "cup.and.saucer.fill" : "target")
                 .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(part?.isBreak == false ? Palette.orange : Palette.green)
+                .foregroundStyle(part?.isBreak == false ? Palette.timer : Palette.green)
                 .frame(width: 34)
             if let part {
                 lines(part.isBreak ? L("Time for a break") : L("Back to focus"),
@@ -148,7 +249,7 @@ struct AlertView: View {
                 model.core.hub.dismissAlert()
                 model.core.timer.start(total)
             }
-            RoundButton(symbol: "checkmark", label: L("Done"), tint: .black, fill: Palette.orange, diameter: 44) {
+            RoundButton(symbol: "checkmark", label: L("Done"), tint: .black, fill: Palette.timer, diameter: 44) {
                 model.core.hub.dismissAlert()
             }
         }
@@ -171,13 +272,46 @@ struct AlertView: View {
     }
 }
 
+/// A message from another app: its icon, who it's from and what it says.
+struct NoticeRow: View {
+    let notice: AppNotice
+
+    var body: some View {
+        HStack(spacing: 13) {
+            Group {
+                if let url = notice.bundleID.flatMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }) {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+                } else {
+                    Image(systemName: "bubble.left.fill").resizable().aspectRatio(contentMode: .fit).padding(7).foregroundStyle(Palette.accent)
+                }
+            }
+            .frame(width: 42, height: 42)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(notice.title).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(.white)
+                    if notice.app != notice.title { Text(notice.app).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.4)).layoutPriority(-1) }
+                }
+                .lineLimit(1)
+                if !notice.text.isEmpty {
+                    Text(notice.text).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.75)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 22)
+        .padding(.trailing, 26)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct RingingBell: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Image(systemName: "bell.fill")
             .font(.system(size: 26, weight: .semibold))
-            .foregroundStyle(Palette.orange)
+            .foregroundStyle(Palette.timer)
             .keyframeAnimator(initialValue: 0.0, repeating: !reduceMotion) { bell, angle in
                 bell.rotationEffect(.degrees(angle), anchor: .top)
             } keyframes: { _ in

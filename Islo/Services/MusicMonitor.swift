@@ -55,10 +55,13 @@ final class MusicMonitor {
     /// Stays true for a few seconds after pausing, so the island doesn't vanish mid-thought.
     private(set) var isLive = false
     private(set) var permissions: [PlayerApp: PlayerApp.Permission] = [:]
+    /// Players Islo is connecting to or restarting right now.
+    private(set) var busy: Set<PlayerApp> = []
 
     @ObservationIgnored var onTrackChange: ((Track) -> Void)?
     @ObservationIgnored private var retireTask: Task<Void, Never>?
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     func start() {
         for player in PlayerApp.allCases {
@@ -79,15 +82,41 @@ final class MusicMonitor {
                 self.apply(nil)
             }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+            MainActor.assumeIsolated {
+                guard let self, let player = PlayerApp.allCases.first(where: { $0.bundleID == id }) else { return }
+                Task { await self.meet(player) }
+            }
+        }
         Task { await refresh() }
     }
 
     /// Asks running players directly. Skipped until permission exists, so no prompt appears out of nowhere.
+    /// Opening the page again while it's still asking waits for the same answer.
     func refresh() async {
+        if let refreshTask { return await refreshTask.value }
+        let task = Task { await askPlayers() }
+        refreshTask = task
+        await task.value
+        refreshTask = nil
+    }
+
+    /// Waits until a player that was just opened answers.
+    private func meet(_ player: PlayerApp) async {
+        repeat {
+            try? await Task.sleep(for: .seconds(1))
+            await refresh()
+        } while player.isStarting && (permissions[player] == nil || permissions[player] == .notRunning)
+    }
+
+    private func askPlayers() async {
         var found: [Track] = []
         for player in PlayerApp.allCases {
             let permission = await player.permission(asking: false)
-            permissions[player] = permission
+            permissions[player] = permission == .silent && player.isStarting ? nil : permission
             guard permission == .granted, let output = await player.run(player.statusScript),
                   let track = TrackParser.script(output, from: player) else { continue }
             found.append(track)
@@ -116,17 +145,36 @@ final class MusicMonitor {
 
     /// Shows the macOS permission prompt, then loads the current song.
     func connect(_ player: PlayerApp) {
+        guard busy.insert(player).inserted else { return }
         Task {
-            permissions[player] = await player.permission(asking: true)
+            _ = await allowed(player)
             await refresh()
+            busy.remove(player)
         }
+    }
+
+    /// Closes a player that has stopped answering and opens it again.
+    func restart(_ player: PlayerApp) {
+        guard let url = player.url, busy.insert(player).inserted else { return }
+        Task {
+            await AppRestart.run(player.processes, from: url)
+            permissions[player] = nil
+            await meet(player)
+            busy.remove(player)
+        }
+    }
+
+    /// Checks quietly first: that takes three seconds at most, and the prompt is only needed the first time.
+    private func allowed(_ player: PlayerApp) async -> Bool {
+        var permission = await player.permission(asking: false)
+        if permission == .undecided { permission = await player.permission(asking: true) }
+        permissions[player] = permission
+        return permission == .granted
     }
 
     private func control(_ player: PlayerApp, _ command: String) {
         Task {
-            let permission = await player.permission(asking: true)
-            permissions[player] = permission
-            guard permission == .granted else { return }
+            guard await allowed(player) else { return }
             _ = await player.run(command)
         }
     }
@@ -181,7 +229,31 @@ final class MusicMonitor {
 
     #if DEBUG
     func simulate(_ track: Track?) { apply(track) }
+    func simulate(_ permission: PlayerApp.Permission?, busy isBusy: Bool, for player: PlayerApp) {
+        permissions[player] = permission
+        if isBusy { busy.insert(player) } else { busy.remove(player) }
+    }
     #endif
+}
+
+/// Closes an app, even one that has stopped listening, and opens it again behind the others.
+enum AppRestart {
+    static func run(_ apps: [NSRunningApplication], from url: URL) async {
+        apps.forEach { $0.terminate() }
+        // It may not hear that either, so it doesn't get long.
+        if await !closed(apps) {
+            apps.forEach { $0.forceTerminate() }
+            _ = await closed(apps)
+        }
+        let quietly = NSWorkspace.OpenConfiguration()
+        quietly.activates = false
+        _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: quietly)
+    }
+
+    private static func closed(_ apps: [NSRunningApplication]) async -> Bool {
+        for _ in 0..<30 where !apps.allSatisfy(\.isTerminated) { try? await Task.sleep(for: .milliseconds(100)) }
+        return apps.allSatisfy(\.isTerminated)
+    }
 }
 
 /// Finds cover art from free, keyless sources.

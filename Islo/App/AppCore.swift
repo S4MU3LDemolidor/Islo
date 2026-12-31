@@ -13,6 +13,18 @@ final class AppCore {
     let shelf = ShelfStore()
     let todos = TodoStore()
     let system = SystemMonitor()
+    #if DEBUG
+    /// Tests copy and paste on a clipboard of their own.
+    let clipboard = ProcessInfo.processInfo.arguments.contains("-private-clipboard") ? ClipboardStore(board: NSPasteboard(name: .init("app.islo.debug.clipboard"))) : ClipboardStore()
+    #else
+    let clipboard = ClipboardStore()
+    #endif
+    let awake = KeepAwake()
+    let files = FileNews()
+    let weather = WeatherStore()
+    let lyrics = LyricsStore()
+    let updates = UpdateChecker()
+    let notices = NotificationReader()
     let camera: CameraMonitor
     let calendar: CalendarMonitor
     let levels: LevelMonitor
@@ -30,7 +42,7 @@ final class AppCore {
         calendar = CalendarMonitor(settings: settings)
         levels = LevelMonitor(audio: audio)
         hub = ActivityHub(timer: timer, battery: battery, music: music, markets: markets, audio: audio,
-                          calendar: calendar, shelf: shelf, todos: todos, settings: settings)
+                          calendar: calendar, shelf: shelf, todos: todos, awake: awake, settings: settings)
         tour = Tour(timer: timer, todos: todos, shelf: shelf, settings: settings)
     }
 
@@ -48,8 +60,10 @@ final class AppCore {
             switch event {
             case .pluggedIn where settings.showsChargingAlert:
                 hub.present(.charging, for: 3.5)
-            case .low where settings.showsLowBatteryAlert:
-                hub.present(.lowBattery, for: 6)
+            case .low:
+                // Better asleep than empty.
+                if battery.level <= 10 { awake.turnOff() }
+                if settings.showsLowBatteryAlert { hub.present(.lowBattery, for: 6) }
             default:
                 break
             }
@@ -78,6 +92,22 @@ final class AppCore {
         }
         levels.canShow = { [unowned self] in islands.isAnyVisible }
 
+        files.onScreenshot = { [unowned self] url in
+            shelf.add([url])
+            hub.present(.screenshot(url), for: 3.5)
+        }
+        files.onReady = { [unowned self] file in
+            // Loading these for the first time takes a moment, so it's done before anything moves.
+            NSSound(named: "Glass")?.play()
+            _ = NSWorkspace.shared.icon(forFile: file.url.path).cgImage(forProposedRect: nil, context: nil, hints: nil)
+            Task { hub.present(.fileReady(file), for: 8) }
+        }
+        weather.onRain = { [unowned self] minutes in
+            if settings.warnsOfRain { hub.present(.rain(minutes: minutes), for: 7) }
+        }
+        updates.onNew = { [unowned self] release in hub.present(.update(release), for: 20) }
+        notices.onNotice = { [unowned self] notice in hub.present(.notice(notice), for: 6) }
+
         timer.restore()
         shelf.restore()
         audio.start()
@@ -88,6 +118,13 @@ final class AppCore {
         music.start()
         markets.start()
         islands.start()
+        follow { [settings] in settings.theme } _: { ThemeStore.shared.theme = $0 }
+        follow { [settings] in settings.keepsClipboard } _: { [clipboard] in $0 ? clipboard.start() : clipboard.stop() }
+        follow { [settings] in settings.shelvesScreenshots } _: { [files] in files.followScreenshots($0) }
+        follow { [settings] in settings.checksForUpdates } _: { [updates] in $0 ? updates.start() : updates.stop() }
+        follow { [settings] in settings.noticeConsent } _: { [notices] in notices.turnOn(with: $0, asking: false) }
+        files.start()
+        weather.start()
         hotKey.onPress = { [unowned self] in quickAdd() }
         watchShortcut()
         tour.onDone = { [unowned self] in Haptics.play(.open, strength: settings.haptics) }
@@ -99,11 +136,33 @@ final class AppCore {
         #endif
     }
 
+    /// Does something now, and again each time the value changes.
+    private func follow<Value>(_ value: @escaping @MainActor @Sendable () -> Value, _ action: @escaping @MainActor @Sendable (Value) -> Void) {
+        action(withObservationTracking(value) { [weak self] in
+            Task { @MainActor in self?.follow(value, action) }
+        })
+    }
+
+    /// Shows Apple's magnifying glass. The color you click is copied.
+    func pickColor() {
+        NSColorSampler().show { [weak self] color in
+            guard let color = color.flatMap({ HexColor($0) }) else { return }
+            Task { @MainActor in self?.picked(color) }
+        }
+    }
+
+    func picked(_ color: HexColor) {
+        clipboard.copy(color, as: settings.colorStyle)
+        hub.present(.color(color), for: 2.5)
+        Haptics.play(.dialTick, strength: settings.haptics)
+    }
+
     private static func isEnd(_ level: Double) -> Bool { level < 0.001 || level > 0.999 }
 
     func stop() {
         camera.turnOff()
         audio.undoMute()
+        awake.turnOff()
     }
 
     /// Opens the mirror on the screen the pointer is on.
@@ -138,7 +197,8 @@ final class AppCore {
         }
     }
 
-    func showSettings() {
+    func showSettings(_ pane: SettingsPane? = nil) {
+        if let pane { UserDefaults.standard.set(pane.rawValue, forKey: SettingsPane.key) }
         settingsWindow.show()
     }
 }

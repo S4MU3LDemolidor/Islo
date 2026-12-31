@@ -6,7 +6,8 @@ nonisolated enum PlayerApp: String, CaseIterable, Sendable {
     case spotify = "Spotify"
     case appleMusic = "Music"
 
-    enum Permission: Sendable { case granted, denied, undecided, notRunning }
+    /// `silent` means the player is open but has stopped answering other apps. Only restarting it helps.
+    enum Permission: Sendable { case granted, denied, undecided, notRunning, silent }
 
     var bundleID: String {
         switch self {
@@ -31,24 +32,47 @@ nonisolated enum PlayerApp: String, CaseIterable, Sendable {
 
     var url: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
 
-    var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
+    var processes: [NSRunningApplication] { NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) }
+
+    var isRunning: Bool { !processes.isEmpty }
+
+    /// A player that was just opened needs a moment before it answers.
+    var isStarting: Bool { processes.contains { ($0.launchDate ?? .distantPast).timeIntervalSinceNow > -20 } }
 
     /// Checks whether macOS lets Islo control this player. With `asking`, shows the system prompt if needed.
-    @concurrent
+    ///
+    /// Asks the player if it's playing, because that question can have a time limit. The call made for this,
+    /// AEDeterminePermissionToAutomateTarget, waits forever when the player has stopped answering.
     func permission(asking: Bool) async -> Permission {
         guard isRunning else { return .notRunning }
-        let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
-        guard let address = target.aeDesc else { return .undecided }
-        switch AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, asking) {
-        case noErr: return .granted
-        case OSStatus(errAEEventNotPermitted): return .denied
-        case OSStatus(procNotFound): return .notRunning
-        default: return .undecided
+        return await aside {
+            let question = NSAppleEventDescriptor.question(property: "pPlS", of: bundleID)
+            var options: NSAppleEventDescriptor.SendOptions = [.waitForReply]
+            if !asking { options.insert(.init(rawValue: UInt(kAEDoNotPromptForUserConsent))) }
+            do {
+                // The longer limit leaves time to read the prompt.
+                _ = try question.sendEvent(options: options, timeout: asking ? 60 : 3)
+                return .granted
+            } catch {
+                return Permission(status: (error as NSError).code)
+            }
         }
     }
 
-    @concurrent
     func run(_ command: String) async -> String? {
+        // Without a limit of its own, a script waits two minutes for a player that doesn't answer.
+        await aside { script("with timeout of 5 seconds\n\(command)\nend timeout") }
+    }
+
+    /// Runs work that waits for another app on a thread of its own. Swift's shared threads are few,
+    /// and once they're all waiting, nothing else in Islo can load.
+    private func aside<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
+        await withCheckedContinuation { done in
+            Thread.detachNewThread { done.resume(returning: work()) }
+        }
+    }
+
+    private func script(_ command: String) -> String? {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/osascript")
         process.arguments = ["-e", "tell application \"\(rawValue)\"\n\(command)\nend tell"]
@@ -74,5 +98,35 @@ nonisolated enum PlayerApp: String, CaseIterable, Sendable {
         if player state is playing then set s to "playing"
         return s & linefeed & (\(id)) & linefeed & (name of t) & linefeed & (artist of t) & linefeed & (\(length)) & linefeed & ((player position * 1000) as integer)
         """
+    }
+}
+
+extension PlayerApp.Permission {
+    /// What the answer to a question says about permission.
+    nonisolated init(status: Int) {
+        self = switch status {
+        case Int(errAEEventNotPermitted): .denied
+        case Int(errAEEventWouldRequireUserConsent): .undecided
+        case Int(errAETimeout): .silent
+        case Int(procNotFound), Int(connectionInvalid): .notRunning
+        default: .granted // The player answered, even if it didn't like the question.
+        }
+    }
+}
+
+private extension NSAppleEventDescriptor {
+    /// "get <property>", for an app.
+    nonisolated static func question(property: String, of bundleID: String) -> NSAppleEventDescriptor {
+        func code(_ text: String) -> FourCharCode { text.utf8.reduce(0) { $0 << 8 | FourCharCode($1) } }
+        let what = NSAppleEventDescriptor.record()
+        what.setDescriptor(.init(typeCode: code("prop")), forKeyword: code("want"))
+        what.setDescriptor(.init(enumCode: code("prop")), forKeyword: code("form"))
+        what.setDescriptor(.init(typeCode: code(property)), forKeyword: code("seld"))
+        what.setDescriptor(.null(), forKeyword: code("from"))
+        let event = NSAppleEventDescriptor(eventClass: code("core"), eventID: code("getd"),
+                                           targetDescriptor: .init(bundleIdentifier: bundleID),
+                                           returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+        if let object = what.coerce(toDescriptorType: code("obj ")) { event.setParam(object, forKeyword: code("----")) }
+        return event
     }
 }

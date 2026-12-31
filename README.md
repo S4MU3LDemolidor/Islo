@@ -4,7 +4,7 @@ A small island at the top of your Mac for music, timers, to-dos, files and more.
 
 Free and open source.
 
-![Islo showing to-dos in English, a calendar in Portuguese and the Mac's stats in German](Docs/islo.png)
+![Islo showing the last things copied, the weather in the Ocean theme and to-dos in the hand-drawn Ink theme](Docs/islo.png)
 
 ## What it does
 
@@ -14,11 +14,17 @@ Free and open source.
 - **To-do:** press **Option + Space** in any app, type, press Return.
 - **File shelf:** drag files in to keep them handy, drag them out or AirDrop them.
 - **Stocks and crypto**, with price alerts.
+- **Clipboard:** the last things you copied, ready to paste again. Passwords are skipped.
+- **Color picker** that copies HEX, RGB or HSL, and a button that **keeps your Mac awake**.
+- **Weather**, with a warning before it rains.
+- **Lyrics** that follow the song.
+- **Messages** from WhatsApp, Slack and other apps you choose.
+- **Finished files:** Islo tells you when a download or render is ready, and puts new screenshots on the shelf.
 - **Your Mac:** battery, processor, memory and storage, in four styles.
 - **Volume and brightness**, animated in the island as you change them.
 - Charging and headphones.
 
-Drag the icons in the island to put them in the order you like, or hide the ones you don't use in Settings. Islo speaks English, Brazilian Portuguese, Spanish, French, German and Italian.
+Pick one of seven themes, from plain black to one drawn by hand. Drag the icons in the island to put them in the order you like, or hide the ones you don't use in Settings. Islo speaks English, Brazilian Portuguese, Spanish, French, German and Italian.
 
 ## A tour the first time
 
@@ -36,7 +42,15 @@ Islo needs macOS 14 or later and runs on Apple silicon and Intel.
 
 ## Privacy
 
-There's no account and no tracking. The camera and microphone turn on only when you ask, and nothing is recorded. Islo goes online for stock and crypto prices, company logos and album art.
+There's no account and no tracking. The camera and microphone turn on only when you ask, and nothing is recorded. Islo goes online for stock and crypto prices, company logos and album art, and once a day to ask GitHub if there's a new version. You can turn that check off.
+
+These start only when you turn them on:
+
+- **Messages from other apps.** Islo explains what it will read and asks you to agree to each point first. macOS has no official way to do this, so it uses the Accessibility permission to read the banners on your screen. It shows them for the apps you chose, for a few seconds, then forgets them. Nothing is saved or sent. The code is in [`NotificationReader.swift`](Islo/Services/NotificationReader.swift).
+- **Clipboard history.** Kept in memory only, and gone when you quit Islo.
+- **Weather.** [Open-Meteo](https://open-meteo.com) gets the city you type in, and its rough position. Islo never asks for your location.
+- **Lyrics.** [LRCLIB](https://lrclib.net) gets the title, artist and length of the song.
+- **Screenshots and finished files.** Islo looks at the names and sizes of new files in the folders you choose. It never changes them.
 
 ## Build it yourself
 
@@ -52,4 +66,4 @@ Found a problem or have an idea? Open an [issue](../../issues).
 
 [MIT](LICENSE). You can use, change and share Islo, as long as you keep the copyright notice.
 
-Islo isn't affiliated with Apple or Spotify.
+Islo isn't affiliated with Apple, Spotify, WhatsApp or the other apps it works with.

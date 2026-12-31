@@ -46,15 +46,36 @@ struct IslandView: View {
             shape.fill(.black)
                 .shadow(color: .black.opacity(model.face.isLarge ? 0.45 : 0), radius: 18, y: 8)
 
+            if isTall {
+                ThemeBackdrop(theme: theme).clipShape(shape).transition(.opacity.animation(.easeOut(duration: 0.25)))
+            }
+
             content
                 .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+                .drawnByHand(theme.isDrawn)
                 .overlay { MusicHero(model: model) }
                 .clipShape(shape)
+
+            // The timer already draws a line there.
+            if theme.isDrawn, model.isOpen, !(model.tab == .timer && model.core.timer.isActive) {
+                InkOutline(hangs: hangs, radius: layout.radius).transition(.opacity.animation(.easeOut(duration: 0.3).delay(0.1)))
+            }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
         .contentShape(shape)
         .onTapGesture {
             if !model.isOpen, model.core.tour.card(on: model) == nil, model.core.hub.alert?.waitsForAnswer != true { model.open() }
+        }
+    }
+
+    private var theme: Theme { ThemeStore.shared.theme }
+
+    /// Tall enough to show more than the strip beside the camera, which stays black.
+    private var isTall: Bool {
+        switch model.face {
+        case .open, .tour: true
+        case .alert: model.layout.size.height > model.metrics.closedSize.height + 40
+        case .idle, .compact: false
         }
     }
 
@@ -116,8 +137,8 @@ struct CompactView: View {
         case .battery: ChargingBolt(battery: model.core.battery, size: 15)
         case .calendar: MeetingIcon(calendar: model.core.calendar, size: 13)
         case .mirror: CallMicrophone(audio: model.core.audio, size: 14)
-        case .todo: Image(systemName: "checklist").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-        case .shelf: Image(systemName: "tray.full.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+        case .todo, .shelf, .weather: Image(systemName: kind.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accent)
+        case .clipboard: Image(systemName: "cup.and.saucer.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.accent)
         case .music: Color.clear // Drawn by MusicHero, which carries it into the open card.
         case .markets: PinnedMarketLabel(markets: model.core.markets)
         }
@@ -135,6 +156,8 @@ struct CompactView: View {
         case .mirror: CallLength(audio: model.core.audio)
         case .todo: count(model.core.todos.openCount)
         case .shelf: count(model.core.shelf.items.count)
+        case .clipboard: AwakeCountdown(awake: model.core.awake, size: 13).foregroundStyle(.white)
+        case .weather: Color.clear // Never runs by itself.
         case .music: Color.clear
         case .markets: PinnedMarketChange(markets: model.core.markets)
         }
@@ -161,8 +184,8 @@ struct BubbleView: View {
                 case .battery: BatteryRing(battery: core.battery, diameter: diameter * 0.66)
                 case .calendar: MeetingIcon(calendar: core.calendar, size: diameter * 0.4)
                 case .mirror: CallMicrophone(audio: core.audio, size: diameter * 0.44)
-                case .todo: Image(systemName: "checklist").font(.system(size: diameter * 0.4, weight: .semibold)).foregroundStyle(.white)
-                case .shelf: Image(systemName: "tray.full.fill").font(.system(size: diameter * 0.4, weight: .semibold)).foregroundStyle(.white)
+                case .todo, .shelf, .weather: Image(systemName: kind.symbol).font(.system(size: diameter * 0.4, weight: .semibold)).foregroundStyle(Palette.accent)
+                case .clipboard: Image(systemName: "cup.and.saucer.fill").font(.system(size: diameter * 0.4, weight: .semibold)).foregroundStyle(Palette.accent)
                 case .music: ArtworkView(music: core.music, side: diameter * 0.64, isRound: true)
                 case .markets: MarketTrendIcon(markets: core.markets, size: diameter * 0.44)
                 }
@@ -189,11 +212,11 @@ struct OpenView: View {
             }
             .frame(height: model.bodyHeight(model.tab), alignment: .top)
         }
-        .frame(width: model.metrics.openWidth)
+        .frame(width: model.openWidth)
         .background(alignment: .top) {
             if model.tab == .timer && model.core.timer.isActive {
                 TimerEdge(timer: model.core.timer, hangs: model.metrics.style == .notch, radius: model.layout.radius)
-                    .frame(width: model.metrics.openWidth, height: model.metrics.stripHeight + model.bodyHeight(.timer))
+                    .frame(width: model.openWidth, height: model.metrics.stripHeight + model.bodyHeight(.timer))
                     .transition(.opacity)
             }
         }
@@ -202,25 +225,17 @@ struct OpenView: View {
     @ViewBuilder
     private var card: some View {
         switch model.tab {
-        case .music: MusicCard(music: model.core.music)
+        case .music: MusicCard(model: model)
         case .timer: TimerCard(timer: model.core.timer, settings: model.core.settings)
         case .calendar: CalendarCard(calendar: model.core.calendar) { model.join($0) }
         case .mirror: MirrorCard(camera: model.core.camera, audio: model.core.audio, calendar: model.core.calendar) { model.join($0) }
         case .todo: TodoCard(model: model)
         case .shelf: ShelfCard(shelf: model.core.shelf)
+        case .clipboard: ClipboardCard(model: model)
+        case .weather: WeatherCard(model: model)
         case .markets: MarketCard(markets: model.core.markets)
         case .battery:
             MacCard(style: model.macStyle, battery: model.core.battery, system: model.core.system) { model.toggleMacDetails() }
         }
     }
-}
-
-enum Palette {
-    static let purple = Color(red: 0.72, green: 0.5, blue: 1)
-    static let blue = Color(red: 0.2, green: 0.56, blue: 1)
-    static let orange = Color(red: 1, green: 0.62, blue: 0.1)
-    static let green = Color(red: 0.2, green: 0.85, blue: 0.42)
-    static let red = Color(red: 1, green: 0.27, blue: 0.23)
-    static let yellow = Color(red: 1, green: 0.82, blue: 0.2)
-    static let secondary = Color.white.opacity(0.55)
 }

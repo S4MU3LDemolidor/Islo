@@ -248,6 +248,7 @@ struct CallLength: View {
 enum SystemSettings: String {
     case camera = "Privacy_Camera", microphone = "Privacy_Microphone", calendars = "Privacy_Calendars"
     case accessibility = "Privacy_Accessibility", automation = "Privacy_Automation"
+    case files = "Privacy_FilesAndFolders", pasteboard = "Privacy_Pasteboard"
 
     static func open(_ pane: SystemSettings) {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane.rawValue)")!)

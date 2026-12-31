@@ -28,7 +28,7 @@ struct TodoCard: View {
         return HStack(spacing: 9) {
             Image(systemName: "plus.circle.fill")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(todos.draft.isEmpty ? .white.opacity(0.35) : Palette.blue)
+                .foregroundStyle(todos.draft.isEmpty ? .white.opacity(0.35) : Palette.action)
                 .animation(Motion.press, value: todos.draft.isEmpty)
             TextField(L("Add a to-do"), text: $todos.draft, prompt: Text(L("What do you want to remember?")).foregroundStyle(.white.opacity(0.4)))
                 .textFieldStyle(.plain)

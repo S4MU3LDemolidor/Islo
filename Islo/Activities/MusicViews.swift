@@ -83,12 +83,17 @@ struct MusicHero: View {
 }
 
 struct MusicCard: View {
-    let music: MusicMonitor
+    let model: IslandModel
+
+    private var music: MusicMonitor { model.core.music }
 
     var body: some View {
         Group {
             if let track = music.track {
-                player(track)
+                VStack(spacing: 0) {
+                    player(track).frame(height: 128, alignment: .top)
+                    if model.showsLyrics { LyricsView(lyrics: model.core.lyrics, track: track).transition(.opacity) }
+                }
             } else {
                 empty
             }
@@ -115,14 +120,35 @@ struct MusicCard: View {
                 control("forward.fill", L("Next"), size: 17) { music.next() }
             }
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .trailing) { lyricsButton }
             .padding(.top, 4)
             .overlay(alignment: .bottom) {
-                if music.permissions[track.player] == .denied { PermissionHint(player: track.player).offset(y: 14) }
+                switch music.permissions[track.player] {
+                case .denied: PermissionHint(player: track.player).offset(y: 14)
+                case .silent: RestartHint(player: track.player, music: music).offset(y: 14)
+                default: EmptyView()
+                }
             }
         }
         .padding(.leading, 24 + 96 + 18)
         .padding(.trailing, 28)
         .padding(.top, 11)
+    }
+
+    private var lyricsButton: some View {
+        let settings = model.core.settings
+        return Button { withAnimation(Motion.morph) { settings.showsLyrics.toggle() } } label: {
+            Image(systemName: settings.showsLyrics ? "quote.bubble.fill" : "quote.bubble")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(settings.showsLyrics ? Palette.accent : .white.opacity(0.5))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 30, height: 30)
+        }
+        .buttonStyle(IslandButtonStyle())
+        .accessibilityLabel(L("Lyrics"))
+        .accessibilityAddTraits(settings.showsLyrics ? .isSelected : [])
+        .help(settings.showsLyrics ? L("Hide the lyrics") : L("Show the lyrics"))
+        .offset(x: 6)
     }
 
     private func control(_ symbol: String, _ label: String, size: CGFloat, action: @escaping () -> Void) -> some View {
@@ -138,16 +164,20 @@ struct MusicCard: View {
     }
 
     private var empty: some View {
-        let running = PlayerApp.allCases.first { $0.isRunning && music.permissions[$0] != .granted }
+        let busy = PlayerApp.allCases.first(where: music.busy.contains)
+        let running = busy ?? PlayerApp.allCases.first { $0.isRunning && music.permissions[$0] != .granted }
+        let isSilent = busy == nil && running.map { music.permissions[$0] == .silent } == true
         return VStack(spacing: 12) {
-            Text(running == nil ? L("Nothing playing") : L("\(running!.displayName) is open"))
+            Text(running.map { isSilent ? L("\($0.displayName) isn't answering") : L("\($0.displayName) is open") } ?? L("Nothing playing"))
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
             HStack(spacing: 8) {
                 if let running {
-                    if music.permissions[running] == .denied {
-                        PermissionHint(player: running)
-                    } else {
-                        PillButton(L("Connect \(running.displayName)"), tint: Palette.green) { music.connect(running) }
+                    switch music.permissions[running] {
+                    case _ where busy != nil: Connecting()
+                    case .denied: PermissionHint(player: running)
+                    case .silent: PillButton(L("Restart \(running.displayName)"), tint: Palette.green) { music.restart(running) }
+                    case .undecided: PillButton(L("Connect \(running.displayName)"), tint: Palette.green) { music.connect(running) }
+                    default: Connecting() // Still asking.
                     }
                 } else {
                     ForEach(PlayerApp.allCases.filter { $0.url != nil }, id: \.self) { player in
@@ -173,6 +203,33 @@ struct PermissionHint: View {
         .buttonStyle(.plain)
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(Palette.yellow)
+    }
+}
+
+/// Under the song, when its player has stopped answering and the buttons do nothing.
+private struct RestartHint: View {
+    let player: PlayerApp
+    let music: MusicMonitor
+
+    var body: some View {
+        if music.busy.contains(player) {
+            Text(L("Connecting…")).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.secondary)
+        } else {
+            Button(L("\(player.displayName) isn't answering. Click to restart it.")) { music.restart(player) }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Palette.yellow)
+        }
+    }
+}
+
+private struct Connecting: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            ProgressView().controlSize(.small).environment(\.colorScheme, .dark)
+            Text(L("Connecting…")).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.secondary)
+        }
+        .frame(height: 30)
     }
 }
 

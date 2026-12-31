@@ -19,7 +19,9 @@ final class DebugRemote: NSObject {
             forName: Notification.Name("app.islo.debug"), object: nil, queue: .main
         ) { note in
             guard let command = note.object as? String else { return }
-            MainActor.assumeIsolated { DebugRemote.shared.run(command) }
+            // Run the way a click is, at the main thread's own priority. Notifications arrive with a lower one,
+            // and work started from there can pass while the same work started by a click is stuck.
+            RunLoop.main.perform { MainActor.assumeIsolated { DebugRemote.shared.run(command) } }
         }
     }
 
@@ -62,6 +64,12 @@ final class DebugRemote: NSObject {
             core.music.simulate(Track(player: .spotify, id: "spotify:track:0VjIjW4GlUZAMYd2vXMi3b", title: "Blinding Lights",
                                       artist: "The Weeknd", duration: 200, isPlaying: words[0] == "play", position: 51, measuredAt: .now))
         case "music-off": core.music.simulate(nil)
+        case "player": // player <granted|denied|undecided|silent|none> [busy]
+            let states: [String: PlayerApp.Permission] = ["granted": .granted, "denied": .denied, "undecided": .undecided, "silent": .silent]
+            core.music.simulate(states[words[1]], busy: words.count > 2, for: .spotify)
+        case "restart-app": // restart-app <bundle id>, with a stand-in for the player
+            let apps = NSRunningApplication.runningApplications(withBundleIdentifier: words[1])
+            if let url = apps.first?.bundleURL { Task { await AppRestart.run(apps, from: url) } }
         case "pin": if let holding = core.markets.selected { core.markets.togglePin(holding) }
         case "select": core.markets.selectedID = words[1]
         case "dismiss": core.hub.dismissAlert()
@@ -145,6 +153,65 @@ final class DebugRemote: NSObject {
                 with: .keyDown, location: .zero, modifierFlags: .init(rawValue: UInt(words[2])!), timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, characters: words[3], charactersIgnoringModifiers: words[3], isARepeat: false,
                 keyCode: UInt16(words[1])!) { NSApp.postEvent(event, atStart: false) }
+        case "clips": // Made-up things to have copied
+            let picture = NSImage(size: NSSize(width: 200, height: 150), flipped: false) { box in
+                NSGradient(colors: [.systemOrange, .systemPink, .systemIndigo])!.draw(in: box, angle: 60)
+                return true
+            }
+            func text(_ words: String) -> [[NSPasteboard.PasteboardType: Data]] { [[.string: Data(words.utf8)]] }
+            core.clipboard.add(Clip(preview: .files([URL(filePath: "/System/Applications/Calculator.app")]), items: text("a")))
+            core.clipboard.add(Clip(preview: .image(picture), items: text("b")))
+            core.clipboard.add(Clip(preview: .color(HexColor("#FF6B2C")!), items: text("#FF6B2C")))
+            core.clipboard.add(Clip(preview: .link(URL(string: "https://www.example.com/projects/island")!), items: text("c")))
+            core.clipboard.add(Clip(preview: .text("Hi Ana, the new version is ready. Can you look at it before lunch and tell me what you think?"), items: text("d")))
+            core.clipboard.add(Clip(preview: .color(HexColor("#F7F2E8")!), items: text("#F7F2E8")))
+        case "clips-clear": core.clipboard.clear()
+        case "keep-clips": core.settings.keepsClipboard = words[1] == "on"
+        case "awake": if words[1] == "off" { core.awake.turnOff() } else { core.awake.turnOn(for: Int(words[1])) }
+        case "theme": core.settings.theme = Theme(rawValue: words[1])!
+        case "weather": // weather <rain|clear|off>
+            if words[1] == "off" { core.weather.choose(nil); break }
+            let isRainy = words[1] == "rain", hour = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
+            let skies: [Sky] = isRainy ? [.partlyCloudy, .rain, .storm, .rain, .drizzle, .cloudy, .partlyCloudy, .clear] : [.clear, .clear, .partlyCloudy, .partlyCloudy, .clear, .clear, .clear, .clear]
+            core.weather.simulate(
+                Place(id: 1, name: "Lisbon", region: "Lisbon", country: "Portugal", latitude: 38.72, longitude: -9.14),
+                Forecast(celsius: 21.4, feelsLike: 20.2, sky: skies[0], isDay: true, high: 24, low: 14.6,
+                         hours: skies.enumerated().map { .init(time: hour.addingTimeInterval(Double($0) * 3600), celsius: 21.4 - Double($0) * 0.8, sky: $1, isDay: $0 < 5, rainChance: isRainy ? 70 : 5) },
+                         quarters: (0..<8).map { .init(time: .now.addingTimeInterval(Double($0) * 900 - 300), millimeters: isRainy && $0 >= 2 ? 0.6 : 0, chance: isRainy ? 80 : 5) },
+                         timeZone: .current, fetchedAt: .now))
+        case "city": // The real service
+            Task {
+                let found = try? await WeatherAPI.places(named: words[1], language: "en")
+                marks.append((0, "city \(found?.map { "\($0.name), \($0.detail)" } ?? [])"))
+                if let first = found?.first { core.weather.choose(first) }
+            }
+        case "update-check": Task { await core.updates.check() }
+        case "lyrics": // Made-up words, a new line every two seconds
+            core.lyrics.find = { _ in
+                .synced(["Morning light on the window", "Coffee warm in my hand", "Every road leads to somewhere", "Every sea finds the sand", "", "So we go", "A little further than before"]
+                    .enumerated().map { LyricLine(time: 48 + Double($0) * 2, text: $1) })
+            }
+            core.settings.showsLyrics = words[1] == "on"
+        case "ready": core.files.onReady?(ReadyFile(url: URL(filePath: words[1]), count: words.count > 2 ? Int(words[2])! : 1))
+        case "screenshot": core.files.onScreenshot?(URL(filePath: words[1]))
+        case "screenshots": core.settings.shelvesScreenshots = words[1] == "on"
+        case "watch": core.files.add(URL(filePath: words[1]))
+        case "unwatch": core.files.folders.forEach(core.files.remove)
+        case "color": core.hub.present(.color(HexColor(words[1])!), for: 3)
+        case "update": core.updates.found(Release(version: words[1], page: URL(string: "https://github.com")!, download: URL(string: "https://github.com")!))
+        case "notice": // notice <bundle id> <title>|<text>
+            let parts = words.dropFirst(2).joined(separator: " ").split(separator: "|").map(String.init)
+            let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: words[1]).flatMap { NoticeApp(app: $0) } ?? NoticeApp(bundleID: words[1], name: "Example")
+            core.notices.simulate(with: NoticeConsent(date: .now, apps: [app], showsText: true))
+            core.notices.received([AppNotice(id: UUID().uuidString, app: app.name, bundleID: app.bundleID, title: parts[0], text: parts.count > 1 ? parts[1] : "")])
+        case "quiet": NotificationReader.isQuiet = true
+        case "allow-access": core.notices.simulateAccess()
+        case "agree": core.settings.noticeConsent = words[1] == "off" ? nil : NoticeConsent(date: .now, apps: Array(NoticeApp.suggestions.prefix(2)), showsText: true)
+        case "sheet": // sheet <file>: the number of the window on top of Settings
+            try? "\(NSApp.windows.compactMap(\.attachedSheet).first?.windowNumber ?? 0) sheet".write(toFile: words[1], atomically: true, encoding: .utf8)
+        case "sheet-click": // sheet-click <x> <y>, from its top left corner
+            guard let window = NSApp.windows.compactMap(\.attachedSheet).first else { marks.append((0, "no sheet")); break }
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { mouse(type, in: window, x: Double(words[1])!, y: Double(words[2])!) }
         case "settings-front":
             NSApp.activate(ignoringOtherApps: true)
             NSApp.windows.first { $0.styleMask.contains(.titled) && $0.isVisible }?.makeKeyAndOrderFront(nil)
@@ -217,6 +284,8 @@ final class DebugRemote: NSObject {
             let text = faces + ["tour=\(core.tour.step.map { "\($0)" } ?? "-") done=\(core.tour.isDone) visited=\(core.tour.visited?.rawValue ?? "-") seen=\(core.settings.hasSeenTour)", "timer=\(core.timer.state)", "selected=\(core.markets.selectedID) pinned=\(core.markets.pinnedID ?? "-") quotes=\(core.markets.quotes.count) failed=\(core.markets.failed)",
                                 "macStyle=\(core.settings.macStyle) details=\(models.map(\.showsMacDetails)) watchers=\(core.system.watchers) marketsWatched=\(core.markets.isCardVisible)",
                                 "tabs=\(core.settings.tabOrder.map(\.rawValue)) hidden=\(core.settings.hiddenTabs.map(\.rawValue)) todos=\(core.todos.items.map { ($0.isDone ? "x " : "") + $0.title }) draft=\(core.todos.draft) typing=\(models.map(\.isTyping)) key=\(islands.controllers.map(\.panel.isKeyWindow)) responder=\(islands.controllers.map { "\(type(of: $0.panel.firstResponder ?? $0.panel))" }) active=\(NSApp.isActive) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-") shortcut=\(core.settings.quickAdd.title) refused=\(core.shortcut.isRefused) language=\(Localizer.shared.language) locale=\(Localizer.shared.locale.identifier)",
+                                "clips=\(core.clipboard.clips.count) city=\(core.weather.place?.name ?? "-") degrees=\(core.weather.forecast.map { "\($0.celsius) \($0.sky) \($0.hours.count)h \($0.quarters.count)q" } ?? "-") lastCheck=\(core.updates.lastCheck.map { "\($0)" } ?? "-") newer=\(core.updates.newer?.version ?? "-") awake=\(core.awake.isOn) end=\(core.awake.end.map { "\($0)" } ?? "-") theme=\(core.settings.theme) folders=\(core.files.folders.map(\.path)) closed=\(core.files.closed.count) screenshotsClosed=\(core.files.isScreenshotFolderClosed) consent=\(core.settings.noticeConsent.map { "\($0.apps.map(\.name)) text=\($0.showsText)" } ?? "-") noticesAllowed=\(core.notices.isAllowed) listening=\(core.notices.isListening) lyrics=\("\(core.lyrics.state)".prefix(30)) alert=\(core.hub.alert.map { "\($0)" } ?? "-")",
+                                "players=\(core.music.permissions) busy=\(core.music.busy) song=\(core.music.track?.title ?? "-")",
                                 "windows=\(NSApp.windows.filter(\.isVisible).map { "\($0.className) \($0.frame)" }) pickers=\(NSApp.windows.compactMap(\.contentView).flatMap(pickers).map { $0.menu?.items.map(\.title) ?? [] }) choice=\(Localizer.shared.choice?.rawValue ?? "-") settingsKey=\(NSApp.keyWindow?.title ?? "-") recording=\(core.shortcut.isRecording)",
                                 "haptics=\(core.settings.haptics) taps=\(Haptics.played)",
                                 "camera=\(core.camera.state) running=\(core.camera.worker.session.isRunning) mic=\(core.audio.microphoneName) muted=\(core.audio.isMicMuted) inUse=\(core.audio.micInUseSince != nil)",

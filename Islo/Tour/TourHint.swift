@@ -112,6 +112,8 @@ private extension ActivityKind {
         case .mirror: L("See how you look and sound before a call.")
         case .todo: L("Things to remember, one shortcut away.")
         case .shelf: L("Keep files here while you work, then drag them out.")
+        case .clipboard: L("The last things you copied, a color picker, and a switch to keep your Mac awake.")
+        case .weather: L("The weather in your city, and a warning before it rains.")
         case .markets: L("Stocks and crypto, with price alerts.")
         case .battery: L("Battery, processor, memory and storage.")
         }

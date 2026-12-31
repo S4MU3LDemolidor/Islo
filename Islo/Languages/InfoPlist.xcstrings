@@ -164,6 +164,129 @@
           }
         }
       }
+    },
+    "NSDesktopFolderUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo sucht hier nach neuen Bildschirmfotos und fertigen Dateien, wenn du das eingeschaltet hast. Es verändert sie nie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo looks for new screenshots and finished files here, if you asked it to. It never changes them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo busca aquí capturas nuevas y archivos terminados, si se lo pediste. Nunca los modifica."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo cherche ici les nouvelles captures d’écran et les fichiers terminés, si vous l’avez demandé. Il ne les modifie jamais."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo cerca qui nuovi screenshot e file pronti, se glielo hai chiesto. Non li modifica mai."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo procura aqui novas capturas de tela e arquivos prontos, se você pediu isso. Ele nunca altera nada."
+          }
+        }
+      }
+    },
+    "NSDocumentsFolderUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo sucht hier nach neuen Bildschirmfotos und fertigen Dateien, wenn du das eingeschaltet hast. Es verändert sie nie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo looks for new screenshots and finished files here, if you asked it to. It never changes them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo busca aquí capturas nuevas y archivos terminados, si se lo pediste. Nunca los modifica."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo cherche ici les nouvelles captures d’écran et les fichiers terminés, si vous l’avez demandé. Il ne les modifie jamais."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo cerca qui nuovi screenshot e file pronti, se glielo hai chiesto. Non li modifica mai."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo procura aqui novas capturas de tela e arquivos prontos, se você pediu isso. Ele nunca altera nada."
+          }
+        }
+      }
+    },
+    "NSDownloadsFolderUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo sucht hier nach neuen Bildschirmfotos und fertigen Dateien, wenn du das eingeschaltet hast. Es verändert sie nie."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo looks for new screenshots and finished files here, if you asked it to. It never changes them."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo busca aquí capturas nuevas y archivos terminados, si se lo pediste. Nunca los modifica."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo cherche ici les nouvelles captures d’écran et les fichiers terminés, si vous l’avez demandé. Il ne les modifie jamais."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Islo cerca qui nuovi screenshot e file pronti, se glielo hai chiesto. Non li modifica mai."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Islo procura aqui novas capturas de tela e arquivos prontos, se você pediu isso. Ele nunca altera nada."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

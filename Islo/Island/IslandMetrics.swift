@@ -27,8 +27,12 @@ struct IslandMetrics: Equatable {
         }
     }
 
-    /// Wide enough for four icons on one side of the camera, and four plus Settings on the other.
-    var openWidth: CGFloat { style == .notch ? max(470, closedSize.width + (TabSlots.margin + TabSlots.button * 5 + 2) * 2) : 470 }
+    /// Wide enough for half the icons on one side of the camera, and the rest plus Settings on the other.
+    func openWidth(icons: Int) -> CGFloat {
+        guard style == .notch else { return 470 }
+        let side = max((icons + 1) / 2, icons / 2 + 1)
+        return max(470, closedSize.width + (TabSlots.margin + TabSlots.button * CGFloat(side) + 2) * 2)
+    }
 
     /// The row at the top of the open card. On a notched screen it runs either side of the camera.
     var stripHeight: CGFloat { style == .notch ? closedSize.height : 42 }

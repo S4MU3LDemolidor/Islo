@@ -32,6 +32,12 @@
 	<string>Islo shows you yourself before a call. The picture stays on this Mac and is never saved.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Islo looks for new screenshots and finished files here, if you asked it to. It never changes them.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Islo looks for new screenshots and finished files here, if you asked it to. It never changes them.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Islo looks for new screenshots and finished files here, if you asked it to. It never changes them.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Islo shows how loud you are before a call. The sound stays on this Mac and is never saved.</string>
 </dict>

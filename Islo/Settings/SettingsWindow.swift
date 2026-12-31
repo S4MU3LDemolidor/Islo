@@ -31,56 +31,74 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-struct SettingsView: View {
-    private enum Pane: String, CaseIterable {
-        case island, todo, calls, timer, music, markets, mac, levels
+/// The pages in Settings, in order.
+enum SettingsPane: String, CaseIterable {
+    case island, themes, notices, todo, calls, timer, music, files, clipboard, weather, markets, mac, levels
 
-        var title: String {
-            switch self {
-            case .island: L("Island")
-            case .todo: L("To-do")
-            case .calls: L("Calendar and calls")
-            case .timer: L("Timer")
-            case .music: L("Music")
-            case .markets: L("Stocks and crypto")
-            case .mac: L("Your Mac")
-            case .levels: L("Battery and sound")
-            }
-        }
+    static let key = "settings.pane"
 
-        var symbol: String {
-            switch self {
-            case .island: "capsule.fill"
-            case .todo: "checklist"
-            case .calls: "video.fill"
-            case .timer: "timer"
-            case .music: "music.note"
-            case .markets: "chart.line.uptrend.xyaxis"
-            case .mac: "gauge.with.dots.needle.67percent"
-            case .levels: "speaker.wave.2.fill"
-            }
-        }
-
-        var color: Color {
-            switch self {
-            case .island: .black
-            case .todo: .teal
-            case .calls: .green
-            case .timer: .orange
-            case .music: .pink
-            case .markets: .blue
-            case .mac: .purple
-            case .levels: .gray
-            }
+    var title: String {
+        switch self {
+        case .island: L("Island")
+        case .themes: L("Themes")
+        case .notices: L("Notifications")
+        case .todo: L("To-do")
+        case .calls: L("Calendar and calls")
+        case .timer: L("Timer")
+        case .music: L("Music")
+        case .files: L("Files")
+        case .clipboard: L("Clipboard and colors")
+        case .weather: L("Weather")
+        case .markets: L("Stocks and crypto")
+        case .mac: L("Your Mac")
+        case .levels: L("Battery and sound")
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .island: "capsule.fill"
+        case .themes: "paintpalette.fill"
+        case .notices: "bell.badge.fill"
+        case .todo: "checklist"
+        case .calls: "video.fill"
+        case .timer: "timer"
+        case .music: "music.note"
+        case .files: "tray.full.fill"
+        case .clipboard: "doc.on.clipboard.fill"
+        case .weather: "cloud.sun.fill"
+        case .markets: "chart.line.uptrend.xyaxis"
+        case .mac: "gauge.with.dots.needle.67percent"
+        case .levels: "speaker.wave.2.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .island: .black
+        case .themes: .indigo
+        case .notices: .red
+        case .todo: .teal
+        case .calls: .green
+        case .timer: .orange
+        case .music: .pink
+        case .files: .blue
+        case .clipboard: .brown
+        case .weather: .cyan
+        case .markets: .mint
+        case .mac: .purple
+        case .levels: .gray
+        }
+    }
+}
+
+struct SettingsView: View {
     let core: AppCore
-    @AppStorage("settings.pane") private var pane = Pane.island
+    @AppStorage(SettingsPane.key) private var pane = SettingsPane.island
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(Pane.allCases, id: \.self, selection: Binding { pane } set: { if let new = $0 { pane = new } }) { item in
+            List(SettingsPane.allCases, id: \.self, selection: Binding { pane } set: { if let new = $0 { pane = new } }) { item in
                 Label {
                     Text(item.title)
                 } icon: {
@@ -97,7 +115,12 @@ struct SettingsView: View {
         } detail: {
             Form {
                 switch pane {
-                case .island: IslandSettings(settings: core.settings) { core.startTour() }
+                case .island: IslandSettings(settings: core.settings, updates: core.updates) { core.startTour() }
+                case .themes: ThemeSettings(settings: core.settings)
+                case .notices: NoticeSettings(settings: core.settings, reader: core.notices)
+                case .files: FileSettings(settings: core.settings, files: core.files)
+                case .clipboard: ClipboardSettings(settings: core.settings, clipboard: core.clipboard)
+                case .weather: WeatherSettings(settings: core.settings, weather: core.weather)
                 case .todo: TodoSettings(settings: core.settings, shortcut: core.shortcut)
                 case .calls: CallSettings(settings: core.settings, calendar: core.calendar)
                 case .timer: TimerSettings(settings: core.settings)
@@ -135,6 +158,7 @@ struct Footer: View {
 
 private struct IslandSettings: View {
     @Bindable var settings: AppSettings
+    let updates: UpdateChecker
     let startTour: () -> Void
     @State private var opensAtLogin = LoginItem.isOn
     @State private var loginProblem: String?
@@ -171,21 +195,28 @@ private struct IslandSettings: View {
         }
         IconSettings(settings: settings)
         Section {
-            Toggle(L("Show the number of files in the island"), isOn: $settings.keepsShelfVisible)
-        } header: {
-            Text(L("File shelf"))
-        } footer: {
-            Footer(L("Drag files to the island to keep them handy. They stay in their own folders."))
-        }
-        Section {
             LabeledContent(L("Learn how Islo works")) { Button(L("Take the Tour"), action: startTour) }
-            LabeledContent(L("Islo \(Self.version) is free and open source")) {
+            LabeledContent(L("Islo \(UpdateChecker.version) is free and open source")) {
                 Button(L("See the Code")) { NSWorkspace.shared.open(Self.code) }
             }
         }
+        Section {
+            Toggle(L("Tell me when there's a new version"), isOn: $settings.checksForUpdates)
+            if let newer = updates.newer {
+                LabeledContent(L("Islo \(newer.version) is here")) {
+                    Button(L("See what's new")) { NSWorkspace.shared.open(newer.page) }
+                    Button(L("Get it")) { NSWorkspace.shared.open(newer.download) }
+                }
+            } else {
+                LabeledContent(updates.lastCheck.map { $0 ? L("You have the newest version") : L("Couldn't check. Try again later.") } ?? L("New versions")) {
+                    Button(L("Check Now")) { Task { await updates.check() } }.disabled(updates.isChecking)
+                }
+            }
+        } footer: {
+            Footer(L("Islo asks GitHub once a day. It never installs anything by itself."))
+        }
     }
 
-    private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     private static let code = URL(string: "https://github.com/S4MU3LDemolidor/Islo")!
 
     private func setLogin(_ on: Bool) {
@@ -268,12 +299,21 @@ private struct MusicSettings: View {
             }
         }
         .task { await music.refresh() }
+        Section {
+            Toggle(L("Show the lyrics on the music page"), isOn: $settings.showsLyrics)
+        } header: {
+            Text(L("Lyrics"))
+        } footer: {
+            Footer(L("Lyrics come from LRCLIB, a free collection made by its users. It gets the song's title, artist and length, and only while this is on."))
+        }
     }
 
     @ViewBuilder
     private func status(_ player: PlayerApp) -> some View {
         switch music.permissions[player] {
+        case _ where music.busy.contains(player): ProgressView().controlSize(.small)
         case .granted: Text(L("Connected")).foregroundStyle(.secondary)
+        case .silent: Button(L("Restart \(player.displayName)")) { music.restart(player) }
         case .denied: Button(L("Allow in System Settings")) { SystemSettings.open(.automation) }
         case .undecided: Button(L("Connect")) { music.connect(player) }
         case .notRunning, nil: Text(L("Open it to connect")).foregroundStyle(.secondary)

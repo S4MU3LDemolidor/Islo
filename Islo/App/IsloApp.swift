@@ -10,6 +10,12 @@ struct IsloApp: App {
             Button(L("Check Camera")) { AppCore.shared.checkCamera() }
             Button(AppCore.shared.audio.isMicMuted ? L("Unmute Microphone") : L("Mute Microphone")) { AppCore.shared.audio.toggleMicMute() }
             Divider()
+            Button(L("Pick a Color")) { AppCore.shared.pickColor() }
+            Button(AppCore.shared.awake.isOn ? L("Let This Mac Sleep") : L("Keep This Mac Awake")) {
+                let awake = AppCore.shared.awake
+                if awake.isOn { awake.turnOff() } else { awake.turnOn(for: nil) }
+            }
+            Divider()
             Button(L("Take the Tour")) { AppCore.shared.startTour(after: 0.3) }
             Button(L("Settings…")) { AppCore.shared.showSettings() }
                 .keyboardShortcut(",")

@@ -9,8 +9,8 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     SWIFT_EMIT_LOC_STRINGS: YES
-    MARKETING_VERSION: "1.6"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "1.7"
+    CURRENT_PROJECT_VERSION: "11"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: NO
@@ -40,6 +40,9 @@ targets:
         NSCameraUsageDescription: Islo shows you yourself before a call. The picture stays on this Mac and is never saved.
         NSMicrophoneUsageDescription: Islo shows how loud you are before a call. The sound stays on this Mac and is never saved.
         NSCalendarsFullAccessUsageDescription: Islo shows your events and reminds you before meetings. It never changes your calendar.
+        NSDesktopFolderUsageDescription: Islo looks for new screenshots and finished files here, if you asked it to. It never changes them.
+        NSDocumentsFolderUsageDescription: Islo looks for new screenshots and finished files here, if you asked it to. It never changes them.
+        NSDownloadsFolderUsageDescription: Islo looks for new screenshots and finished files here, if you asked it to. It never changes them.
         NSCameraUseContinuityCameraDeviceType: true
   IsloTests:
     type: bundle.unit-test
