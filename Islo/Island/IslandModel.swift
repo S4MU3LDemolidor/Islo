@@ -3,12 +3,13 @@ import Observation
 
 /// What one screen's island is showing. Activities are shared; hovering and opening belong to each screen.
 @Observable
-final class IslandModel {
+final class IslandModel: TourStage {
     enum Face: Hashable {
         case idle
         case compact(ActivityKind)
         case alert(IslandAlert)
         case open(ActivityKind)
+        case tour(Tour.Step)
     }
 
     struct LayoutKey: Equatable {
@@ -16,6 +17,7 @@ final class IslandModel {
         var bubble: ActivityKind?
         var isHinted: Bool
         var layout: IslandLayout
+        var tourHint: Tour.Step?
     }
 
     let metrics: IslandMetrics
@@ -35,6 +37,8 @@ final class IslandModel {
     @ObservationIgnored var onTyping: ((Bool) -> Void)?
 
     @ObservationIgnored private(set) var isPointerInside = false
+    /// The pointer is on the tour's bubble, which needs its clicks but doesn't open the island.
+    @ObservationIgnored private(set) var isPointerOnTourHint = false
     @ObservationIgnored private var pendingOpen: Task<Void, Never>?
     @ObservationIgnored private var pendingClose: Task<Void, Never>?
     @ObservationIgnored private var scrollTravel: CGFloat = 0
@@ -48,6 +52,7 @@ final class IslandModel {
     // MARK: What to show
 
     var face: Face {
+        if let step = core.tour.card(on: self) { return .tour(step) }
         if isOpen { return .open(tab) }
         if let level = core.hub.level { return .alert(level) }
         if let alert = core.hub.alert { return .alert(alert) }
@@ -72,8 +77,10 @@ final class IslandModel {
     func moveTab(_ kind: ActivityKind, to index: Int) { core.settings.moveTab(kind, to: index) }
 
     var layoutKey: LayoutKey {
-        LayoutKey(face: face, bubble: bubble, isHinted: isHinted, layout: layout)
+        LayoutKey(face: face, bubble: bubble, isHinted: isHinted, layout: layout, tourHint: tourHint)
     }
+
+    var tourHint: Tour.Step? { core.tour.hint(on: self) }
 
     var layout: IslandLayout {
         let closed = metrics.closedSize
@@ -94,6 +101,10 @@ final class IslandModel {
         case .open(let kind):
             result = IslandLayout(
                 size: CGSize(width: metrics.openWidth, height: metrics.stripHeight + bodyHeight(kind)),
+                flare: 12, radius: isNotch ? 34 : 38)
+        case .tour(let step):
+            result = IslandLayout(
+                size: CGSize(width: TourCard.width, height: (isNotch ? closed.height : 8) + TourCard.height(step)),
                 flare: 12, radius: isNotch ? 34 : 38)
         }
 
@@ -165,6 +176,7 @@ final class IslandModel {
     func pointerMoved(to point: CGPoint, buttonDown: Bool) {
         // Dragging the dial or the song position may leave the card; don't close mid-drag.
         if buttonDown && isPointerInside { return }
+        if !buttonDown { isPointerOnTourHint = tourHintRect.contains(point) }
 
         let overBubble = bubbleRect.contains(point)
         let inside = overBubble || islandRect.contains(point)
@@ -173,7 +185,7 @@ final class IslandModel {
 
         if inside {
             pendingClose?.cancel()
-            guard !isOpen, core.hub.alert?.waitsForAnswer != true else { return }
+            guard !isOpen, core.tour.card(on: self) == nil, core.hub.alert?.waitsForAnswer != true else { return }
             isHinted = true
             guard core.settings.openGesture == .hover else { return }
             let target = overBubble ? bubble : nil
@@ -188,6 +200,7 @@ final class IslandModel {
 
     private func closeSoon(after delay: Double) {
         pendingClose?.cancel()
+        guard !core.tour.holdsOpen(self) else { return }
         pendingClose = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             // Answering a permission question means moving the pointer away, so wait for that.
@@ -204,6 +217,7 @@ final class IslandModel {
 
     /// Opens the shelf when a file is dragged up to the island.
     func fileDragged(to point: CGPoint) {
+        guard core.tour.card(on: self) == nil else { return }
         let isShown = isOpen && tab == .shelf
         let zone = isShown ? islandRect.insetBy(dx: -14, dy: -14)
             : CGRect(x: -170, y: -4, width: 340, height: metrics.closedSize.height + metrics.topInset + 34)
@@ -225,6 +239,13 @@ final class IslandModel {
         // Reaches above the screen edge so the topmost row of pixels counts too.
         return CGRect(x: -size.width / 2 - slack, y: -4, width: size.width + slack * 2,
                       height: size.height + metrics.topInset + slack + 4)
+    }
+
+    /// Where the tour says what to try, under the island.
+    var tourHintRect: CGRect {
+        guard tourHint != nil else { return .null }
+        let size = TourHint.size
+        return CGRect(x: -size.width / 2, y: metrics.topInset + layout.size.height + TourHint.gap, width: size.width, height: size.height)
     }
 
     var bubbleRect: CGRect {
@@ -249,7 +270,7 @@ final class IslandModel {
         let idle = settings.hiddenTabs.contains(tab) ? settings.visibleTabs.first ?? tab : tab
         pendingClose?.cancel()
         if !isOpen { core.todos.clearDone() }
-        show(kind ?? core.hub.alert?.kind ?? core.hub.primary ?? idle)
+        show(kind ?? (core.tour.holdsOpen(self) ? core.tour.page : nil) ?? core.hub.alert?.kind ?? core.hub.primary ?? idle)
         core.hub.dismissAlert()
         isHinted = false
         if !isOpen { Haptics.play(.open, strength: core.settings.haptics) }
@@ -302,6 +323,7 @@ final class IslandModel {
 
     /// Opens the list with the cursor in the field, or closes it when it's already there.
     func toggleQuickAdd() {
+        guard core.tour.card(on: self) == nil else { return }
         if isTyping { return close() }
         open(.todo)
         onTyping?(true)
@@ -316,7 +338,7 @@ final class IslandModel {
     func lostKeyboard() {
         guard isTyping else { return }
         isTyping = false
-        if !isPointerInside { close() }
+        if !isPointerInside && !core.tour.holdsOpen(self) { close() }
     }
 
     private func stopTyping() {

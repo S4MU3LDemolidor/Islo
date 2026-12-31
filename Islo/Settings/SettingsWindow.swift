@@ -1,4 +1,3 @@
-import ServiceManagement
 import SwiftUI
 
 final class SettingsWindowController: NSObject, NSWindowDelegate {
@@ -98,7 +97,7 @@ struct SettingsView: View {
         } detail: {
             Form {
                 switch pane {
-                case .island: IslandSettings(settings: core.settings)
+                case .island: IslandSettings(settings: core.settings) { core.startTour() }
                 case .todo: TodoSettings(settings: core.settings, shortcut: core.shortcut)
                 case .calls: CallSettings(settings: core.settings, calendar: core.calendar)
                 case .timer: TimerSettings(settings: core.settings)
@@ -136,7 +135,8 @@ struct Footer: View {
 
 private struct IslandSettings: View {
     @Bindable var settings: AppSettings
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    let startTour: () -> Void
+    @State private var opensAtLogin = LoginItem.isOn
     @State private var loginProblem: String?
 
     var body: some View {
@@ -177,16 +177,24 @@ private struct IslandSettings: View {
         } footer: {
             Footer(L("Drag files to the island to keep them handy. They stay in their own folders."))
         }
+        Section {
+            LabeledContent(L("Learn how Islo works")) { Button(L("Take the Tour"), action: startTour) }
+            LabeledContent(L("Islo \(Self.version) is free and open source")) {
+                Button(L("See the Code")) { NSWorkspace.shared.open(Self.code) }
+            }
+        }
     }
 
+    private static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    private static let code = URL(string: "https://github.com/S4MU3LDemolidor/Islo")!
+
     private func setLogin(_ on: Bool) {
-        guard on != (SMAppService.mainApp.status == .enabled) else { return }
         do {
-            on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister()
+            try LoginItem.set(on)
             loginProblem = nil
         } catch {
             loginProblem = L("macOS didn't accept the change: \(error.localizedDescription)")
-            opensAtLogin = SMAppService.mainApp.status == .enabled
+            opensAtLogin = LoginItem.isOn
         }
     }
 }

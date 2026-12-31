@@ -9,7 +9,7 @@ struct IslandView: View {
     private var movement: Animation {
         if reduceMotion { return Motion.reduced }
         switch model.face {
-        case .open: return Motion.open
+        case .open, .tour: return Motion.open
         case .alert: return Motion.morph
         case .idle, .compact: return Motion.close
         }
@@ -26,6 +26,11 @@ struct IslandView: View {
                     .id(bubble)
             }
             island
+            if let step = model.tourHint {
+                TourHint(step: step, model: model)
+                    .offset(y: model.layout.size.height + TourHint.gap)
+                    .transition(reduceMotion ? .opacity : .drop)
+            }
         }
         .padding(.top, model.metrics.topInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -39,7 +44,7 @@ struct IslandView: View {
 
         return ZStack(alignment: .top) {
             shape.fill(.black)
-                .shadow(color: .black.opacity(model.isOpen ? 0.45 : 0), radius: 18, y: 8)
+                .shadow(color: .black.opacity(model.face.isLarge ? 0.45 : 0), radius: 18, y: 8)
 
             content
                 .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
@@ -49,7 +54,7 @@ struct IslandView: View {
         .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
         .contentShape(shape)
         .onTapGesture {
-            if !model.isOpen, model.core.hub.alert?.waitsForAnswer != true { model.open() }
+            if !model.isOpen, model.core.tour.card(on: model) == nil, model.core.hub.alert?.waitsForAnswer != true { model.open() }
         }
     }
 
@@ -70,6 +75,19 @@ struct IslandView: View {
         case .open:
             OpenView(model: model)
                 .transition(transition)
+        case .tour(let step):
+            TourCard(step: step, model: model)
+                .id(step)
+                .transition(transition)
+        }
+    }
+}
+
+private extension IslandModel.Face {
+    var isLarge: Bool {
+        switch self {
+        case .open, .tour: true
+        default: false
         }
     }
 }

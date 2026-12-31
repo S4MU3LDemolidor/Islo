@@ -17,6 +17,7 @@ final class AppCore {
     let calendar: CalendarMonitor
     let levels: LevelMonitor
     let hub: ActivityHub
+    let tour: Tour
 
     private lazy var islands = IslandCoordinator(core: self)
     private let hotKey = HotKey()
@@ -30,6 +31,7 @@ final class AppCore {
         levels = LevelMonitor(audio: audio)
         hub = ActivityHub(timer: timer, battery: battery, music: music, markets: markets, audio: audio,
                           calendar: calendar, shelf: shelf, todos: todos, settings: settings)
+        tour = Tour(timer: timer, todos: todos, shelf: shelf, settings: settings)
     }
 
     func start() {
@@ -88,6 +90,9 @@ final class AppCore {
         islands.start()
         hotKey.onPress = { [unowned self] in quickAdd() }
         watchShortcut()
+        tour.onDone = { [unowned self] in Haptics.play(.open, strength: settings.haptics) }
+        tour.hasShortcut = { [unowned self] in settings.quickAddIsOn && !shortcut.isRefused }
+        if !settings.hasSeenTour { startTour(after: 1) }
 
         #if DEBUG
         DebugRemote.shared.start(core: self, islands: islands)
@@ -105,7 +110,20 @@ final class AppCore {
     func checkCamera() { islands.current?.model.openMirror() }
 
     /// Opens the to-do list on the screen the pointer is on, ready to type.
-    func quickAdd() { islands.current?.model.toggleQuickAdd() }
+    func quickAdd() {
+        // During the tour it happens where you're reading, wherever the pointer is.
+        let island = islands.controllers.first { $0.model.tourHint != nil } ?? islands.current
+        island?.model.toggleQuickAdd()
+    }
+
+    /// Shows how Islo works, on the screen the pointer is on.
+    func startTour(after delay: Double = 0) {
+        Task {
+            // Lets a click on a menu or in Settings finish first.
+            try? await Task.sleep(for: .seconds(delay))
+            if let island = islands.current?.model { tour.start(on: island) }
+        }
+    }
 
     private func watchShortcut() {
         withObservationTracking {

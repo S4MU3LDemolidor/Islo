@@ -41,6 +41,16 @@ final class DebugRemote: NSObject {
             }
         case "remove": core.markets.holdings.filter { $0.id == words[1] }.forEach(core.markets.remove)
         case "close": models.forEach { $0.close() }
+        case "tour": // tour <pill|notch>, tour-next, tour-stop
+            if let model = models.first(where: { "\($0.metrics.style)" == words[1] }) { core.tour.start(on: model) }
+        case "tour-next": core.tour.next()
+        case "hit": // hit <file> <pill|notch> <x> <y>: writes down which view a press there would reach
+            for island in islands.controllers where "\(island.model.metrics.style)" == words[2] {
+                let spot = NSPoint(x: island.panel.frame.width / 2 + Double(words[3])!, y: island.panel.frame.height - Double(words[4])!)
+                let view = island.panel.contentView.flatMap { $0.hitTest($0.superview?.convert(spot, from: nil) ?? spot) }
+                try? "\(view.map { "\(type(of: $0))" } ?? "nothing")\n".write(toFile: words[1], atomically: true, encoding: .utf8)
+            }
+        case "tour-stop": core.tour.stop()
         case "timer": core.timer.start(Double(words[1])!)
         case "timer-at": core.timer.start(Double(words[2])!, now: .now.addingTimeInterval(Double(words[1])! - Double(words[2])!))
         case "timer-toggle": core.timer.toggle()
@@ -173,6 +183,10 @@ final class DebugRemote: NSObject {
                                                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
                 NSApp.postEvent(event, atStart: false)
             }
+        case "settings-end": // Scrolls the page in Settings to its end.
+            func scrolls(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }
+            let page = NSApp.windows.first { $0.styleMask.contains(.titled) && $0.isVisible }?.contentView.flatMap { scrolls($0).max { $0.frame.width < $1.frame.width } }
+            if let page, let content = page.documentView { page.contentView.scroll(to: NSPoint(x: 0, y: content.isFlipped ? content.frame.height - page.contentView.bounds.height : 0)) }
         case "settings-close": NSApp.windows.first { $0.styleMask.contains(.titled) && $0.isVisible }?.close()
         case "windows":
             let ids = islands.controllers.map { "\($0.panel.windowNumber) \($0.model.metrics.style)" }
@@ -200,7 +214,7 @@ final class DebugRemote: NSObject {
         case "haptics": core.settings.haptics = Haptics.Strength(rawValue: words[1])!
         case "report":
             let faces = islands.controllers.map { "\($0.model.metrics.style) face=\($0.model.face) inside=\($0.model.isPointerInside) clickThrough=\($0.panel.ignoresMouseEvents)" }
-            let text = faces + ["timer=\(core.timer.state)", "selected=\(core.markets.selectedID) pinned=\(core.markets.pinnedID ?? "-") quotes=\(core.markets.quotes.count) failed=\(core.markets.failed)",
+            let text = faces + ["tour=\(core.tour.step.map { "\($0)" } ?? "-") done=\(core.tour.isDone) visited=\(core.tour.visited?.rawValue ?? "-") seen=\(core.settings.hasSeenTour)", "timer=\(core.timer.state)", "selected=\(core.markets.selectedID) pinned=\(core.markets.pinnedID ?? "-") quotes=\(core.markets.quotes.count) failed=\(core.markets.failed)",
                                 "macStyle=\(core.settings.macStyle) details=\(models.map(\.showsMacDetails)) watchers=\(core.system.watchers) marketsWatched=\(core.markets.isCardVisible)",
                                 "tabs=\(core.settings.tabOrder.map(\.rawValue)) hidden=\(core.settings.hiddenTabs.map(\.rawValue)) todos=\(core.todos.items.map { ($0.isDone ? "x " : "") + $0.title }) draft=\(core.todos.draft) typing=\(models.map(\.isTyping)) key=\(islands.controllers.map(\.panel.isKeyWindow)) responder=\(islands.controllers.map { "\(type(of: $0.panel.firstResponder ?? $0.panel))" }) active=\(NSApp.isActive) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-") shortcut=\(core.settings.quickAdd.title) refused=\(core.shortcut.isRefused) language=\(Localizer.shared.language) locale=\(Localizer.shared.locale.identifier)",
                                 "windows=\(NSApp.windows.filter(\.isVisible).map { "\($0.className) \($0.frame)" }) pickers=\(NSApp.windows.compactMap(\.contentView).flatMap(pickers).map { $0.menu?.items.map(\.title) ?? [] }) choice=\(Localizer.shared.choice?.rawValue ?? "-") settingsKey=\(NSApp.keyWindow?.title ?? "-") recording=\(core.shortcut.isRecording)",

@@ -75,6 +75,12 @@ extension AnyTransition {
                     removal: .opacity.animation(.easeOut(duration: 0.1)))
     }
 
+    /// The tour's bubble comes out from underneath the island, like a drop.
+    static var drop: AnyTransition {
+        .modifier(active: Haze(blur: 6, scale: 0.4, opacity: 0, anchor: .top), identity: Haze(blur: 0, scale: 1, opacity: 1, anchor: .top))
+            .combined(with: .offset(y: -34))
+    }
+
     /// The second activity slides out from underneath the island.
     static var split: AnyTransition {
         .modifier(active: Split(x: -44, scale: 0.5, opacity: 0), identity: Split(x: 0, scale: 1, opacity: 1))

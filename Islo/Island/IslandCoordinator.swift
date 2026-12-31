@@ -36,8 +36,8 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
 }
 
 final class IslandController {
-    /// Large enough for the biggest card and its shadow. It never resizes; only the shape inside does.
-    private static let canvas = CGSize(width: 640, height: 330)
+    /// Large enough for the biggest card with the tour's bubble under it, and their shadows. It never resizes; only the shape inside does.
+    private static let canvas = CGSize(width: 640, height: 400)
 
     let model: IslandModel
     let panel: IslandPanel
@@ -99,7 +99,7 @@ final class IslandController {
             return
         }
         if carriesFiles { model.fileDragged(to: point) } else { model.pointerMoved(to: point, buttonDown: buttonDown) }
-        let ignores = !model.isPointerInside
+        let ignores = !model.isPointerInside && !model.isPointerOnTourHint
         if panel.ignoresMouseEvents != ignores { panel.ignoresMouseEvents = ignores }
     }
 
@@ -128,6 +128,7 @@ final class IslandCoordinator {
     func start() {
         rebuild()
         watchDisplaySetting()
+        watchTour()
         rehearse()
 
         let center = NotificationCenter.default
@@ -230,6 +231,7 @@ final class IslandCoordinator {
                 }
             }
         }
+        core.tour.move(to: current?.model)
         hideOverFullScreen()
     }
 
@@ -238,6 +240,17 @@ final class IslandCoordinator {
             Task { @MainActor in
                 self?.rebuild()
                 self?.watchDisplaySetting()
+            }
+        }
+    }
+
+    /// The tour shows its island even over a full-screen app, and lets it hide again afterwards.
+    private func watchTour() {
+        withObservationTracking { _ = core.tour.step } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.watchTour()
+                if self?.core.tour.step == nil { try? await Task.sleep(for: .seconds(0.5)) }
+                self?.hideOverFullScreen()
             }
         }
     }
@@ -253,7 +266,7 @@ final class IslandCoordinator {
         }
         for pill in pills {
             guard let id = pill.screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { continue }
-            let isCovered = bounds.contains(CGDisplayBounds(id))
+            let isCovered = bounds.contains(CGDisplayBounds(id)) && !core.tour.isHere(pill.model)
             if isCovered { pill.panel.orderOut(nil) } else if !pill.panel.isVisible { pill.panel.orderFrontRegardless() }
         }
     }

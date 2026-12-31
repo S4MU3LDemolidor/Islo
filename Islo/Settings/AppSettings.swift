@@ -33,6 +33,7 @@ final class AppSettings {
     var showsLevels: Bool { didSet { defaults.set(showsLevels, forKey: "showsLevels") } }
     /// Also hides Apple's own volume and brightness pop-up. Off until asked for, because it needs a permission.
     var replacesSystemLevels: Bool { didSet { defaults.set(replacesSystemLevels, forKey: "replacesSystemLevels") } }
+    var hasSeenTour: Bool { didSet { defaults.set(hasSeenTour, forKey: "hasSeenTour") } }
     var pomodoro: PomodoroPlan { didSet { defaults.set(try? JSONEncoder().encode(pomodoro), forKey: "pomodoro") } }
 
     init(defaults: UserDefaults = .standard) {
@@ -62,6 +63,7 @@ final class AppSettings {
         remindsVideoCallsOnly = defaults.object(forKey: "remindsVideoCallsOnly") as? Bool ?? false
         showsLevels = defaults.bool(forKey: "showsLevels")
         replacesSystemLevels = defaults.object(forKey: "replacesSystemLevels") as? Bool ?? false
+        hasSeenTour = defaults.bool(forKey: "hasSeenTour")
         pomodoro = defaults.data(forKey: "pomodoro").flatMap { try? JSONDecoder().decode(PomodoroPlan.self, from: $0) } ?? PomodoroPlan()
     }
 

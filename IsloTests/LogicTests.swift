@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
+import Observation
 import Testing
 @testable import Islo
 
@@ -541,7 +542,7 @@ struct LanguageTests {
     @Test(arguments: Language.allCases) func everyLanguageIsComplete(language: Language) throws {
         let placeholders = /%(?:@|lld|%)/
         let english = try table(.english), translated = try table(language)
-        #expect(english.count > 250 && Set(translated.keys) == Set(english.keys))
+        #expect(english.count > 300 && Set(translated.keys) == Set(english.keys))
         for (key, text) in translated {
             #expect(!text.isEmpty && text.matches(of: placeholders).map(\.output) == key.matches(of: placeholders).map(\.output), "\(key)")
         }
@@ -572,6 +573,157 @@ struct LanguageTests {
         #expect(String(localized: "In \(5) min, at \("9:00")", bundle: localizer.bundle) == "In 5 Min., um 9:00")
         localizer.choose(nil)
         #expect(Localizer(defaults: defaults, domain: domain).choice == nil)
+    }
+}
+
+/// Stands in for the island on a screen.
+@Observable
+private final class FakeIsland: TourStage {
+    var isOpen = false
+    var tab = ActivityKind.music
+    func open(_ kind: ActivityKind?) { (isOpen, tab) = (true, kind ?? tab) }
+    func close() { isOpen = false }
+}
+
+/// A file held over the island.
+private final class FakeDrag: NSObject, NSDraggingInfo {
+    let source: NSDraggingSource
+    let draggingPasteboard: NSPasteboard
+    init(source: NSDraggingSource, board: NSPasteboard) { (self.source, draggingPasteboard) = (source, board) }
+
+    var draggingSource: Any? { source }
+    let draggingDestinationWindow: NSWindow? = nil
+    let draggingSourceOperationMask: NSDragOperation = [.copy, .link, .generic]
+    let draggingLocation = NSPoint(x: 300, y: 300)
+    let draggedImageLocation = NSPoint.zero
+    let draggedImage: NSImage? = nil
+    let draggingSequenceNumber = 1
+    var draggingFormation = NSDraggingFormation.default
+    var animatesToDestination = false
+    var numberOfValidItemsForDrop = 1
+    let springLoadingHighlight = NSSpringLoadingHighlight.none
+    func slideDraggedImage(to screenPoint: NSPoint) {}
+    func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+                                searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+    func resetSpringLoading() {}
+}
+
+struct TourTests {
+    private let settings = AppSettings(defaults: freshDefaults())
+    private let timer = TimerEngine(defaults: freshDefaults())
+    private let todos = TodoStore(defaults: freshDefaults())
+    private let shelf = ShelfStore(defaults: freshDefaults(), inbox: .temporaryDirectory)
+    private let island = FakeIsland()
+
+    private func tour(pace: Double = 0.02) -> Tour { Tour(timer: timer, todos: todos, shelf: shelf, settings: settings, pace: pace) }
+
+    private func reaches(_ step: Tour.Step?, _ tour: Tour) async -> Bool {
+        for _ in 0..<100 where tour.step != step { try? await Task.sleep(for: .milliseconds(20)) }
+        return tour.step == step
+    }
+
+    @Test func movesOnWhenYouHaveDoneEachThing() async throws {
+        settings.hasSeenTour = false
+        let tour = tour()
+        tour.start(on: island)
+        #expect(tour.card(on: island) == .welcome && !tour.holdsOpen(island))
+        tour.next()
+        #expect(tour.hint(on: island) == .open && !island.isOpen)
+        island.open(nil)
+        #expect(await reaches(.look, tour) && tour.holdsOpen(island))
+        island.tab = .markets
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(tour.visited == .markets && tour.step == .look)
+        tour.next()
+        #expect(island.tab == .timer)
+        timer.start(600)
+        #expect(await reaches(.todo, tour) && !island.isOpen && timer.isActive)
+        todos.draft = "Call mom"
+        todos.addDraft()
+        #expect(await reaches(.tick, tour) && island.tab == .todo)
+        todos.toggle(todos.items[0])
+        #expect(await reaches(.files, tour) && island.tab == .shelf)
+        let file = try #require(tour.practiceFile)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        shelf.add([file])
+        #expect(await reaches(.setup, tour))
+        // What was only for practice is gone. The to-do was yours, so it stays.
+        #expect(!timer.isActive && shelf.items.isEmpty && !FileManager.default.fileExists(atPath: file.path) && todos.items.count == 1)
+        tour.next()
+        #expect(tour.step == .farewell && settings.hasSeenTour)
+        #expect(await reaches(nil, tour))
+    }
+
+    @Test func everyStepCanBeSkippedAndYourOwnThingsAreLeftAlone() {
+        let tour = tour()
+        timer.start(600)
+        tour.start(on: island)
+        var seen: [Tour.Step] = []
+        while let step = tour.step, seen.count < 20 {
+            seen.append(step)
+            tour.next()
+        }
+        // The timer lesson makes no sense while yours is going, and there's no to-do to tick.
+        #expect(seen == [.welcome, .open, .look, .todo, .files, .setup, .farewell])
+        #expect(timer.isActive && todos.items.isEmpty && shelf.items.isEmpty)
+    }
+
+    @Test func leavingEndsItForGoodOnOneIslandOnly() {
+        settings.hasSeenTour = false
+        let tour = tour(), other = FakeIsland()
+        tour.start(on: island)
+        #expect(tour.card(on: other) == nil && tour.hint(on: other) == nil)
+        tour.next()
+        #expect(tour.hint(on: other) == nil && !tour.holdsOpen(other))
+        tour.move(to: other)
+        #expect(tour.hint(on: other) == .open && tour.hint(on: island) == nil)
+        #expect(tour.isHere(other) && !tour.isHere(island))
+        tour.stop()
+        #expect(tour.step == nil && settings.hasSeenTour && tour.hint(on: other) == nil && !tour.isHere(other))
+    }
+
+    @Test func unpluggingAScreenAfterAStepIsDoneMovesOn() async {
+        // Slow enough to change islands while the result is still on show.
+        let tour = tour(pace: 1), other = FakeIsland()
+        tour.start(on: island)
+        while tour.step != .timer { tour.next() }
+        timer.start(600)
+        for _ in 0..<50 where !tour.isDone { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(tour.isDone)
+        tour.move(to: other)
+        #expect(tour.hint(on: other) == .todo && !tour.isDone)
+        tour.stop()
+        #expect(!timer.isActive)
+    }
+
+    @Test func thePracticeFileIsAcceptedLikeAnyOther() async throws {
+        let tour = tour(pace: 1)
+        tour.start(on: island)
+        while tour.step != .files { tour.next() }
+        let file = try #require(tour.practiceFile)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.writeObjects([file as NSURL])
+        let island = DropView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+        island.shelf = shelf
+        island.targetAt = { _ in .shelf }
+        let source = PracticeDragView()
+        let drag = FakeDrag(source: source, board: board)
+        #expect(island.draggingEntered(drag) == .copy && shelf.target == .shelf)
+        #expect(island.performDragOperation(drag))
+        for _ in 0..<50 where !tour.isDone { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(tour.isDone && shelf.items.count == 1)
+        tour.stop()
+        #expect(shelf.items.isEmpty && !FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func withoutTheShortcutTheListOpensByItself() {
+        let tour = tour()
+        tour.hasShortcut = { false }
+        tour.start(on: island)
+        while tour.step != .todo { tour.next() }
+        #expect(island.isOpen && island.tab == .todo)
     }
 }
 
