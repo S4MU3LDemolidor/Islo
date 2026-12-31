@@ -341,7 +341,11 @@ private struct LevelSettings: View {
                     if on { levels.turnOn(asking: true) } else { levels.turnOff() }
                 }
             if settings.showsLevels && settings.replacesSystemLevels {
-                AccessRow(title: L("Accessibility"), isGranted: levels.isAllowed) { SystemSettings.open(.accessibility) }
+                AccessRow(title: L("Accessibility"), isGranted: levels.isAllowed) {
+                    // Asking is what puts Islo on the list in System Settings.
+                    levels.turnOn(asking: true)
+                    SystemSettings.open(.accessibility)
+                }
             }
         } header: {
             Text(L("Volume and brightness"))

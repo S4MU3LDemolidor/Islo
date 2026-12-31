@@ -14,6 +14,8 @@ echo "Building…"
 xcodebuild -project Islo.xcodeproj -scheme Islo -configuration Release -derivedDataPath "$work/build" \
   ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build > "$work/build.log" 2>&1 || { grep -E "error:" "$work/build.log" >&2 || tail -20 "$work/build.log" >&2; exit 1; }
 app=$work/build/Build/Products/Release/Islo.app
+# One certificate for every version, so macOS keeps the permissions people gave to the last one.
+Release/signing.sh "$app"
 codesign --verify --deep --strict "$app"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 

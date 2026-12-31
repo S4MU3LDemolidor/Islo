@@ -36,6 +36,14 @@ nonisolated enum Backlight {
         return functions.set(display, Float(min(max(level, 0), 1))) == 0
     }
 
+    /// Glides there over a quarter of a second, like Apple's keys. The new level reads back right away, so quick presses add up.
+    static func glide(by change: Double) -> Bool {
+        guard let library, let display, let glide = dlsym(library, "DisplayServicesSetBrightnessSmooth") else {
+            return level.map { set($0 + change) } ?? false
+        }
+        return unsafeBitCast(glide, to: Set.self)(display, Float(change)) == 0
+    }
+
     /// Calls back, on any thread, each time the brightness changes. Returns the display it follows.
     static func watch(_ observer: UnsafeRawPointer, _ callback: CFNotificationCallback) -> CGDirectDisplayID? {
         guard let library, let display, let watch = dlsym(library, "DisplayServicesRegisterForBrightnessChangeNotifications") else { return nil }
@@ -63,6 +71,7 @@ final class LevelMonitor {
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var source: CFRunLoopSource?
     @ObservationIgnored private var waiting: Task<Void, Never>?
+    @ObservationIgnored private var permission: NSObjectProtocol?
     @ObservationIgnored private var followed: CGDirectDisplayID?
 
     init(audio: AudioMonitor) { self.audio = audio }
@@ -113,10 +122,11 @@ final class LevelMonitor {
     // MARK: Keys
 
     func turnOn(asking: Bool) {
+        followPermission()
         isAllowed = AXIsProcessTrusted()
         guard !isAllowed else { return listen() }
         if asking { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
-        // macOS doesn't announce the permission, so look for it until it arrives.
+        // Look for the permission until it arrives.
         waiting?.cancel()
         waiting = Task { [weak self] in
             while !Task.isCancelled {
@@ -128,6 +138,24 @@ final class LevelMonitor {
                 }
             }
         }
+    }
+
+    /// macOS says that some app's permission changed, but not which. If it was taken from Islo, let go of the keys
+    /// at once: a tap without permission can hold them up for every app.
+    private func followPermission() {
+        guard permission == nil else { return }
+        permission = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                self?.checkPermission()
+            }
+        }
+    }
+
+    private func checkPermission() {
+        guard tap != nil, !AXIsProcessTrusted() else { return }
+        turnOff()
+        turnOn(asking: false)
     }
 
     func turnOff() {
@@ -162,6 +190,7 @@ final class LevelMonitor {
     }
 
     private func resume() {
+        checkPermission()
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     }
 
@@ -194,7 +223,7 @@ final class LevelMonitor {
         case .brightnessUp, .brightnessDown:
             guard let now = Backlight.level else { return false }
             let target = min(max(now + (key == .brightnessUp ? step : -step), 0), 1)
-            guard Backlight.set(target) else { return false }
+            guard Backlight.glide(by: target - now) else { return false }
             brightness = target
             onBrightness?()
             return true

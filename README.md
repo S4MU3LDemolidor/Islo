@@ -22,7 +22,7 @@ Drag the icons in the island to put them in the order you like, or hide the ones
 
 Islo needs macOS 14 or later and runs on Apple silicon and Intel.
 
-1. Download `Islo-1.5.dmg` from [Releases](../../releases/latest).
+1. Download `Islo-1.5.1.dmg` from [Releases](../../releases/latest).
 2. Open it and drag Islo to Applications.
 3. Open Islo. macOS blocks it the first time, because the app isn't notarized by Apple. Go to **System Settings, Privacy & Security** and click **Open Anyway**.
 
