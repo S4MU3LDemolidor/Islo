@@ -1,3 +1,5 @@
+import AppKit
+import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 import Testing
@@ -558,5 +560,28 @@ struct LanguageTests {
         #expect(String(localized: "In \(5) min, at \("9:00")", bundle: localizer.bundle) == "In 5 Min., um 9:00")
         localizer.choose(nil)
         #expect(Localizer(defaults: defaults, domain: domain).choice == nil)
+    }
+}
+
+struct ShortcutDelivery {
+    // macOS keeps pointing at it, so it has to outlive the test.
+    static let hotKey = HotKey()
+
+    /// SwiftUI ignores a request for the cursor made while macOS is still handing over the shortcut,
+    /// so the to-do field opened without being ready to type in.
+    @Test func arrivesAfterMacOSIsDoneWithIt() async throws {
+        let hotKey = Self.hotKey
+        let everyModifier: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
+        #expect(hotKey.register(.init(keyCode: kVK_F19, modifiers: everyModifier.rawValue, key: "F19")))
+        defer { hotKey.unregister() }
+        var presses = 0
+        hotKey.onPress = { presses += 1 }
+
+        var event: EventRef?
+        CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+        SendEventToEventTarget(event, GetApplicationEventTarget())
+        #expect(presses == 0)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(presses == 1)
     }
 }

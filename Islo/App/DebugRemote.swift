@@ -100,6 +100,15 @@ final class DebugRemote: NSObject {
             var event: EventRef?
             CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
             SendEventToEventTarget(event, GetApplicationEventTarget())
+        case "follow": // follow <file>: after each shortcut, writes down where the cursor is, closes, and sets up the next starting point
+            (followFile, followStep) = (words[1], 0)
+            prepareFollow()
+            for controller in islands.controllers {
+                let style = controller.model.metrics.style
+                NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: controller.panel, queue: .main) { _ in
+                    Task { @MainActor in await DebugRemote.shared.followed(style) }
+                }
+            }
         case "type": // type <text>, "\r" for Return and "\e" for Escape, sent to the window that has the keyboard
             for character in words.dropFirst().joined(separator: " ").replacingOccurrences(of: "\\r", with: "\r").replacingOccurrences(of: "\\e", with: "\u{1b}") {
                 let code: UInt16 = character == "\r" ? 36 : character == "\u{1b}" ? 53 : 0
@@ -193,7 +202,7 @@ final class DebugRemote: NSObject {
             let faces = islands.controllers.map { "\($0.model.metrics.style) face=\($0.model.face) inside=\($0.model.isPointerInside) clickThrough=\($0.panel.ignoresMouseEvents)" }
             let text = faces + ["timer=\(core.timer.state)", "selected=\(core.markets.selectedID) pinned=\(core.markets.pinnedID ?? "-") quotes=\(core.markets.quotes.count) failed=\(core.markets.failed)",
                                 "macStyle=\(core.settings.macStyle) details=\(models.map(\.showsMacDetails)) watchers=\(core.system.watchers) marketsWatched=\(core.markets.isCardVisible)",
-                                "tabs=\(core.settings.tabOrder.map(\.rawValue)) hidden=\(core.settings.hiddenTabs.map(\.rawValue)) todos=\(core.todos.items.map { ($0.isDone ? "x " : "") + $0.title }) draft=\(core.todos.draft) typing=\(models.map(\.isTyping)) key=\(islands.controllers.map(\.panel.isKeyWindow)) active=\(NSApp.isActive) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-") shortcut=\(core.settings.quickAdd.title) refused=\(core.shortcut.isRefused) language=\(Localizer.shared.language) locale=\(Localizer.shared.locale.identifier)",
+                                "tabs=\(core.settings.tabOrder.map(\.rawValue)) hidden=\(core.settings.hiddenTabs.map(\.rawValue)) todos=\(core.todos.items.map { ($0.isDone ? "x " : "") + $0.title }) draft=\(core.todos.draft) typing=\(models.map(\.isTyping)) key=\(islands.controllers.map(\.panel.isKeyWindow)) responder=\(islands.controllers.map { "\(type(of: $0.panel.firstResponder ?? $0.panel))" }) active=\(NSApp.isActive) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-") shortcut=\(core.settings.quickAdd.title) refused=\(core.shortcut.isRefused) language=\(Localizer.shared.language) locale=\(Localizer.shared.locale.identifier)",
                                 "windows=\(NSApp.windows.filter(\.isVisible).map { "\($0.className) \($0.frame)" }) pickers=\(NSApp.windows.compactMap(\.contentView).flatMap(pickers).map { $0.menu?.items.map(\.title) ?? [] }) choice=\(Localizer.shared.choice?.rawValue ?? "-") settingsKey=\(NSApp.keyWindow?.title ?? "-") recording=\(core.shortcut.isRecording)",
                                 "haptics=\(core.settings.haptics) taps=\(Haptics.played)",
                                 "camera=\(core.camera.state) running=\(core.camera.worker.session.isRunning) mic=\(core.audio.microphoneName) muted=\(core.audio.isMicMuted) inUse=\(core.audio.micInUseSince != nil)",
@@ -218,6 +227,30 @@ final class DebugRemote: NSObject {
             try? ([report] + slow).joined(separator: "\n").write(toFile: words[1], atomically: true, encoding: .utf8)
         default: break
         }
+    }
+
+    private static let followStarts: [(IslandMetrics.Style, ActivityKind?)] =
+        [(.pill, nil), (.pill, nil), (.pill, .music), (.pill, .todo), (.notch, nil), (.notch, .timer), (.notch, .todo), (.notch, nil)]
+    private var followFile = "", followStep = 0
+
+    private func prepareFollow() {
+        guard followStep < Self.followStarts.count, let island = islands.controllers.first(where: { $0.model.metrics.style == Self.followStarts[followStep].0 }) else { return }
+        let bounds = CGDisplayBounds(island.screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! CGDirectDisplayID)
+        CGWarpMouseCursorPosition(CGPoint(x: bounds.midX, y: bounds.midY))
+        if let kind = Self.followStarts[followStep].1 { island.model.open(kind) }
+    }
+
+    private func followed(_ style: IslandMetrics.Style) async {
+        try? await Task.sleep(for: .seconds(0.6))
+        guard let island = islands.controllers.first(where: { $0.model.metrics.style == style }), followStep < Self.followStarts.count else { return }
+        let start = Self.followStarts[followStep]
+        let handle = FileHandle(forWritingAtPath: followFile)
+        handle?.seekToEndOfFile()
+        handle?.write(Data("\(start.0), \(start.1.map { "open on \($0)" } ?? "closed"): \(island.panel.isKeyWindow && island.panel.firstResponder is NSTextView ? "ready to type" : "NOT READY") on the \(style)\n".utf8))
+        islands.controllers.forEach { $0.model.close() }
+        try? await Task.sleep(for: .seconds(0.5))
+        followStep += 1
+        prepareFollow()
     }
 
     private func pickers(_ view: NSView) -> [NSPopUpButton] { (view as? NSPopUpButton).map { [$0] } ?? view.subviews.flatMap(pickers) }

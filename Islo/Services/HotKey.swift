@@ -51,7 +51,8 @@ final class HotKey {
             InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
                 guard let context else { return noErr }
                 let hotKey = Unmanaged<HotKey>.fromOpaque(context).takeUnretainedValue()
-                MainActor.assumeIsolated { hotKey.onPress?() }
+                // Waits until macOS is done with the key press. Before that, SwiftUI ignores a request for the cursor.
+                DispatchQueue.main.async { hotKey.onPress?() }
                 return noErr
             }, 1, &press, Unmanaged.passUnretained(self).toOpaque(), &handler)
         }
