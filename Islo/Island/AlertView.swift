@@ -27,10 +27,9 @@ struct AlertView: View {
             headphones(name).frame(width: 380, height: topRow > 0 ? 58 : 66).padding(.top, topRow)
         case .volume:
             let audio = model.core.audio
-            LevelRow(symbol: audio.isOutputMuted || audio.volume == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill",
-                     value: audio.isOutputMuted ? 0 : audio.volume, label: L("Volume"), metrics: model.metrics)
+            LevelRow(kind: .volume(isMuted: audio.isOutputMuted), value: audio.isOutputMuted ? 0 : audio.volume, label: L("Volume"), metrics: model.metrics)
         case .brightness:
-            LevelRow(symbol: "sun.max.fill", value: model.core.levels.brightness, label: L("Brightness"), metrics: model.metrics)
+            LevelRow(kind: .brightness, value: model.core.levels.brightness, label: L("Brightness"), metrics: model.metrics)
         }
     }
 
@@ -169,48 +168,6 @@ struct AlertView: View {
         .padding(.horizontal, isNotch ? 26 : 48)
         .frame(width: 330, height: isNotch ? 24 : 38)
         .padding(.top, isNotch ? model.metrics.closedSize.height - 1 : 0)
-    }
-}
-
-/// Volume or brightness on a single line: the icon and number on one side, the bar on the other.
-private struct LevelRow: View {
-    let symbol: String
-    let value: Double
-    let label: String
-    let metrics: IslandMetrics
-
-    var body: some View {
-        let isNotch = metrics.style == .notch
-        HStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: symbol, variableValue: max(value, 0.01))
-                    .font(.system(size: 13, weight: .semibold))
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 22)
-                Text("\(Int((value * 100).rounded()))")
-                    .font(.system(size: 13, weight: .semibold))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: value))
-            }
-            .foregroundStyle(.white)
-            .frame(width: isNotch ? 98 : 78)
-            if isNotch { Color.clear.frame(width: metrics.compactGap) }
-            GeometryReader { box in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.2))
-                    Capsule().fill(.white).frame(width: box.size.width * value)
-                }
-            }
-            .frame(height: 6)
-            .padding(.leading, isNotch ? 10 : 0)
-            .padding(.trailing, isNotch ? 16 : 20)
-            .frame(width: isNotch ? 98 : 182)
-        }
-        .frame(height: isNotch ? metrics.closedSize.height : 34)
-        .animation(.snappy(duration: 0.18), value: value)
-        .accessibilityElement()
-        .accessibilityLabel(label)
-        .accessibilityValue(value.formatted(.percent.precision(.fractionLength(0))))
     }
 }
 

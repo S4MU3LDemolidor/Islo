@@ -13,7 +13,8 @@ A Dynamic Island for the Mac. It grows out of the notch on a MacBook and floats 
 - **File shelf:** drag files in to keep them handy, drag them out or AirDrop them.
 - **Stocks and crypto**, with price alerts.
 - **Your Mac:** battery, processor, memory and storage, in four styles.
-- Charging, headphones, volume and brightness.
+- **Volume and brightness**, animated in the island as you change them.
+- Charging and headphones.
 
 Drag the icons in the island to put them in the order you like, or hide the ones you don't use in Settings. Islo speaks English, Brazilian Portuguese, Spanish, French, German and Italian.
 
@@ -21,7 +22,7 @@ Drag the icons in the island to put them in the order you like, or hide the ones
 
 Islo needs macOS 14 or later and runs on Apple silicon and Intel.
 
-1. Download `Islo-1.4.1.dmg` from [Releases](../../releases/latest).
+1. Download `Islo-1.5.dmg` from [Releases](../../releases/latest).
 2. Open it and drag Islo to Applications.
 3. Open Islo. macOS blocks it the first time, because the app isn't notarized by Apple. Go to **System Settings, Privacy & Security** and click **Open Anyway**.
 

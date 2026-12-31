@@ -80,6 +80,8 @@ final class ActivityHub {
     private(set) var alert: IslandAlert?
     /// Volume or brightness, shown over whatever else is there while the keys are pressed.
     private(set) var level: IslandAlert?
+    /// Silent, or as loud or bright as it gets. The island stretches for a moment, as if it hit something.
+    private(set) var levelHitsEnd = false
 
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
     @ObservationIgnored private var levelTask: Task<Void, Never>?
@@ -138,11 +140,15 @@ final class ActivityHub {
         }
     }
 
-    func showLevel(_ new: IslandAlert) {
+    func showLevel(_ new: IslandAlert, hitsEnd: Bool = false) {
         level = new
+        levelHitsEnd = hitsEnd
         levelTask?.cancel()
         levelTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.4))
+            try? await Task.sleep(for: .seconds(0.13))
+            guard !Task.isCancelled else { return }
+            self?.levelHitsEnd = false
+            try? await Task.sleep(for: .seconds(1.3))
             guard !Task.isCancelled else { return }
             self?.level = nil
         }

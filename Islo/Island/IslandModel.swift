@@ -147,9 +147,10 @@ final class IslandModel {
         case .price, .focus, .headphones: return CGSize(width: 380, height: top + 66)
         case .volume, .brightness:
             // One line, either side of the camera, so it doesn't cover what you're doing.
+            let stretch: CGFloat = core.hub.levelHitsEnd ? 16 : 0
             return metrics.style == .notch
-                ? CGSize(width: metrics.compactGap + 98 * 2, height: metrics.closedSize.height)
-                : CGSize(width: 260, height: 34)
+                ? CGSize(width: metrics.compactGap + 98 * 2 + stretch, height: metrics.closedSize.height)
+                : CGSize(width: 260 + stretch, height: 34)
         case .nowPlaying:
             // Around a notch the title goes underneath the camera; a pill has room for it in the middle.
             return metrics.style == .notch

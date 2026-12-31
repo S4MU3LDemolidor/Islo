@@ -7,9 +7,13 @@ nonisolated enum Backlight {
     private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
 
+    private typealias Watch = @convention(c) (CGDirectDisplayID, UnsafeRawPointer?, CFNotificationCallback) -> Int32
+    private typealias Unwatch = @convention(c) (CGDirectDisplayID, UnsafeRawPointer?) -> Int32
+
+    nonisolated(unsafe) private static let library = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
+
     private static let functions: (get: Get, set: Set)? = {
-        guard let library = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW),
-              let get = dlsym(library, "DisplayServicesGetBrightness"), let set = dlsym(library, "DisplayServicesSetBrightness")
+        guard let library, let get = dlsym(library, "DisplayServicesGetBrightness"), let set = dlsym(library, "DisplayServicesSetBrightness")
         else { return nil }
         return (unsafeBitCast(get, to: Get.self), unsafeBitCast(set, to: Set.self))
     }()
@@ -31,9 +35,20 @@ nonisolated enum Backlight {
         guard let functions, let display else { return false }
         return functions.set(display, Float(min(max(level, 0), 1))) == 0
     }
+
+    /// Calls back, on any thread, each time the brightness changes. Returns the display it follows.
+    static func watch(_ observer: UnsafeRawPointer, _ callback: CFNotificationCallback) -> CGDirectDisplayID? {
+        guard let library, let display, let watch = dlsym(library, "DisplayServicesRegisterForBrightnessChangeNotifications") else { return nil }
+        return unsafeBitCast(watch, to: Watch.self)(display, observer, callback) == 0 ? display : nil
+    }
+
+    static func unwatch(_ display: CGDirectDisplayID, _ observer: UnsafeRawPointer) {
+        guard let library, let unwatch = dlsym(library, "DisplayServicesUnregisterForBrightnessChangeNotifications") else { return }
+        _ = unsafeBitCast(unwatch, to: Unwatch.self)(display, observer)
+    }
 }
 
-/// Catches the volume and brightness keys, so the island can show the level instead of Apple's pop-up.
+/// Follows the brightness, and can catch the volume and brightness keys so Apple's own pop-up stays away.
 @Observable
 final class LevelMonitor {
     enum Key: Int { case volumeUp = 0, volumeDown = 1, brightnessUp = 2, brightnessDown = 3, mute = 7 }
@@ -48,8 +63,54 @@ final class LevelMonitor {
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var source: CFRunLoopSource?
     @ObservationIgnored private var waiting: Task<Void, Never>?
+    @ObservationIgnored private var followed: CGDirectDisplayID?
 
     init(audio: AudioMonitor) { self.audio = audio }
+
+    // MARK: Brightness
+
+    /// macOS announces every change, so this needs no permission.
+    func followBrightness() {
+        watchDisplay()
+        // Closing the lid or plugging in a monitor can take the built-in display away and bring it back.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.watchDisplay() }
+        }
+    }
+
+    private func watchDisplay() {
+        let me = UnsafeRawPointer(Unmanaged.passUnretained(self).toOpaque())
+        if let followed { Backlight.unwatch(followed, me) }
+        brightness = Backlight.level ?? brightness
+        followed = Backlight.watch(me) { _, observer, _, _, info in
+            guard let observer, let level = (info as? [String: Any])?["value"] as? Double else { return }
+            let monitor = Unmanaged<LevelMonitor>.fromOpaque(observer).takeUnretainedValue()
+            DispatchQueue.main.async { monitor.brightnessChanged(to: level) }
+        }
+    }
+
+    private func brightnessChanged(to level: Double) {
+        let change = level - brightness
+        brightness = level
+        func since(_ types: CGEventType...) -> Double {
+            types.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+        }
+        if Self.isByHand(change: change, sinceKey: since(CGEventType(rawValue: 14)!), sinceClick: since(.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp),
+                         sinceDrag: since(.leftMouseDragged)) { onBrightness?() }
+    }
+
+    /// Automatic brightness changes the level all day long, and that shouldn't make the island pop up.
+    nonisolated static func isByHand(change: Double, sinceKey: Double, sinceClick: Double, sinceDrag: Double) -> Bool {
+        guard abs(change) > 0.001 else { return false }
+        // One step of the brightness keys.
+        if abs(abs(change) - 1.0 / 16) < 0.002 { return true }
+        // macOS counts clicks as this kind of key too, so it has to be newer than the last click.
+        if sinceKey < 1 && sinceKey < sinceClick - 0.05 { return true }
+        // The slider in Control Center.
+        return sinceDrag < 0.3
+    }
+
+    // MARK: Keys
 
     func turnOn(asking: Bool) {
         isAllowed = AXIsProcessTrusted()

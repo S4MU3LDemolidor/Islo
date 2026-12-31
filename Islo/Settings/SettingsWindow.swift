@@ -334,17 +334,19 @@ private struct LevelSettings: View {
             Toggle(L("Warn at 20%, 10% and 5%"), isOn: $settings.showsLowBatteryAlert)
         }
         Section {
-            Toggle(L("Show volume and brightness in the island"), isOn: $settings.replacesSystemLevels)
-                .onChange(of: settings.replacesSystemLevels) { _, on in
+            Toggle(L("Show volume and brightness in the island"), isOn: $settings.showsLevels)
+            Toggle(L("Hide Apple's pop-up"), isOn: $settings.replacesSystemLevels)
+                .disabled(!settings.showsLevels)
+                .onChange(of: settings.showsLevels && settings.replacesSystemLevels) { _, on in
                     if on { levels.turnOn(asking: true) } else { levels.turnOff() }
                 }
-            if settings.replacesSystemLevels {
+            if settings.showsLevels && settings.replacesSystemLevels {
                 AccessRow(title: L("Accessibility"), isGranted: levels.isAllowed) { SystemSettings.open(.accessibility) }
             }
         } header: {
             Text(L("Volume and brightness"))
         } footer: {
-            Footer(L("Replaces Apple's pop-up when you press the keys. macOS asks for Accessibility because Islo has to catch those keys. It ignores every other key."))
+            Footer(L("To hide Apple's pop-up, Islo has to catch the volume and brightness keys, so macOS asks for Accessibility. It ignores every other key."))
         }
         Section(L("Headphones")) {
             Toggle(L("Show when wireless headphones connect"), isOn: $settings.showsHeadphones)

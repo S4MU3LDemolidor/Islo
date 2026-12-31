@@ -29,6 +29,7 @@ final class AudioMonitor {
     @ObservationIgnored private var outputListeners: [AudioHardware.Listener] = []
     @ObservationIgnored private var input: AudioObjectID?
     @ObservationIgnored private var output: AudioObjectID?
+    @ObservationIgnored private var outputChanged = Date.distantPast
     @ObservationIgnored private var bluetoothOutputs: Set<AudioObjectID> = []
     /// Microphones Islo muted and the volume they had, so it can undo exactly that.
     @ObservationIgnored private var mutedByIslo: [AudioObjectID: Double?] = [:]
@@ -114,6 +115,7 @@ final class AudioMonitor {
     // MARK: Speakers
 
     private func followOutput() {
+        outputChanged = .now
         output = AudioHardware.defaultDevice(.output)
         guard let output else { return outputListeners = [] }
         outputListeners = [
@@ -132,6 +134,8 @@ final class AudioMonitor {
     private func volumeChanged() {
         let before = (volume, isOutputMuted)
         readVolume()
+        // Headphones bring their own volume when they connect. Nobody pressed anything, so there's nothing to show.
+        guard outputChanged.distance(to: .now) > 1.5 else { return }
         if abs(before.0 - volume) > 0.001 || before.1 != isOutputMuted { onVolumeChange?() }
     }
 

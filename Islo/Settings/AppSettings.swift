@@ -30,7 +30,8 @@ final class AppSettings {
     /// Minutes of warning before a meeting. Zero turns reminders off.
     var meetingLead: Int { didSet { defaults.set(meetingLead, forKey: "meetingLead") } }
     var remindsVideoCallsOnly: Bool { didSet { defaults.set(remindsVideoCallsOnly, forKey: "remindsVideoCallsOnly") } }
-    /// Shows volume and brightness in the island instead of Apple's pop-up. Off until asked for, because it needs a permission.
+    var showsLevels: Bool { didSet { defaults.set(showsLevels, forKey: "showsLevels") } }
+    /// Also hides Apple's own volume and brightness pop-up. Off until asked for, because it needs a permission.
     var replacesSystemLevels: Bool { didSet { defaults.set(replacesSystemLevels, forKey: "replacesSystemLevels") } }
     var pomodoro: PomodoroPlan { didSet { defaults.set(try? JSONEncoder().encode(pomodoro), forKey: "pomodoro") } }
 
@@ -39,7 +40,7 @@ final class AppSettings {
         defaults.register(defaults: [
             "showsSongChanges": true, "showsChargingAlert": true, "keepsChargingVisible": true,
             "showsLowBatteryAlert": true, "showsHeadphones": true, "showsCalls": true, "keepsShelfVisible": true,
-            "quickAddIsOn": true, "keepsTodosVisible": true,
+            "quickAddIsOn": true, "keepsTodosVisible": true, "showsLevels": true,
         ])
         openGesture = OpenGesture(rawValue: defaults.string(forKey: "openGesture") ?? "") ?? .hover
         haptics = Haptics.Strength(rawValue: defaults.string(forKey: "haptics") ?? "") ?? .light
@@ -59,6 +60,7 @@ final class AppSettings {
         keepsShelfVisible = defaults.bool(forKey: "keepsShelfVisible")
         meetingLead = defaults.object(forKey: "meetingLead") as? Int ?? 5
         remindsVideoCallsOnly = defaults.object(forKey: "remindsVideoCallsOnly") as? Bool ?? false
+        showsLevels = defaults.bool(forKey: "showsLevels")
         replacesSystemLevels = defaults.object(forKey: "replacesSystemLevels") as? Bool ?? false
         pomodoro = defaults.data(forKey: "pomodoro").flatMap { try? JSONDecoder().decode(PomodoroPlan.self, from: $0) } ?? PomodoroPlan()
     }

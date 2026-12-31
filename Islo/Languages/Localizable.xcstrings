@@ -4224,6 +4224,47 @@
         }
       }
     },
+    "Hide Apple's pop-up": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apples Anzeige ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Apple's pop-up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar el aviso de Apple"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer la fenêtre d’Apple"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi il riquadro di Apple"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esconder o aviso da Apple"
+          }
+        }
+      }
+    },
     "Higher": {
       "extractionState": "manual",
       "localizations": {
@@ -7709,47 +7750,6 @@
         }
       }
     },
-    "Replaces Apple's pop-up when you press the keys. macOS asks for Accessibility because Islo has to catch those keys. It ignores every other key.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ersetzt Apples Anzeige, wenn du die Tasten drückst. macOS fragt nach den Bedienungshilfen, weil Islo diese Tasten abfangen muss. Alle anderen Tasten ignoriert es."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Replaces Apple's pop-up when you press the keys. macOS asks for Accessibility because Islo has to catch those keys. It ignores every other key."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sustituye el aviso de Apple al pulsar las teclas. macOS pide Accesibilidad porque Islo tiene que captar esas teclas. Ignora todas las demás."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplace la fenêtre d’Apple quand vous appuyez sur les touches. macOS demande l’accès Accessibilité car Islo doit intercepter ces touches. Il ignore toutes les autres."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sostituisce il riquadro di Apple quando premi i tasti. macOS chiede l’Accessibilità perché Islo deve intercettare quei tasti. Ignora tutti gli altri."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Substitui o aviso da Apple quando você aperta as teclas. O macOS pede Acessibilidade porque o Islo precisa captar essas teclas. Ele ignora todas as outras."
-          }
-        }
-      }
-    },
     "Reset": {
       "extractionState": "manual",
       "localizations": {
@@ -9837,6 +9837,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duração do timer"
+          }
+        }
+      }
+    },
+    "To hide Apple's pop-up, Islo has to catch the volume and brightness keys, so macOS asks for Accessibility. It ignores every other key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um Apples Anzeige auszublenden, muss Islo die Tasten für Lautstärke und Helligkeit abfangen, deshalb fragt macOS nach den Bedienungshilfen. Alle anderen Tasten ignoriert es."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To hide Apple's pop-up, Islo has to catch the volume and brightness keys, so macOS asks for Accessibility. It ignores every other key."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para ocultar el aviso de Apple, Islo tiene que captar las teclas de volumen y brillo, por eso macOS pide Accesibilidad. Ignora todas las demás."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour masquer la fenêtre d’Apple, Islo doit intercepter les touches de volume et de luminosité, c’est pourquoi macOS demande l’accès Accessibilité. Il ignore toutes les autres."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per nascondere il riquadro di Apple, Islo deve intercettare i tasti del volume e della luminosità, quindi macOS chiede l’Accessibilità. Ignora tutti gli altri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para esconder o aviso da Apple, o Islo precisa captar as teclas de volume e brilho, por isso o macOS pede Acessibilidade. Ele ignora todas as outras."
           }
         }
       }

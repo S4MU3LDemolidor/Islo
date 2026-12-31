@@ -69,16 +69,19 @@ final class AppCore {
             if settings.showsHeadphones { hub.present(.headphones(name: name), for: 4.5) }
         }
         audio.onVolumeChange = { [unowned self] in
-            if settings.replacesSystemLevels && levels.isAllowed { hub.showLevel(.volume) }
+            if settings.showsLevels { hub.showLevel(.volume, hitsEnd: !audio.isOutputMuted && Self.isEnd(audio.volume)) }
         }
-        levels.onBrightness = { [unowned self] in hub.showLevel(.brightness) }
+        levels.onBrightness = { [unowned self] in
+            if settings.showsLevels { hub.showLevel(.brightness, hitsEnd: Self.isEnd(levels.brightness)) }
+        }
         levels.canShow = { [unowned self] in islands.isAnyVisible }
 
         timer.restore()
         shelf.restore()
         audio.start()
         calendar.start()
-        if settings.replacesSystemLevels { levels.turnOn(asking: false) }
+        levels.followBrightness()
+        if settings.showsLevels && settings.replacesSystemLevels { levels.turnOn(asking: false) }
         battery.start()
         music.start()
         markets.start()
@@ -90,6 +93,8 @@ final class AppCore {
         DebugRemote.shared.start(core: self, islands: islands)
         #endif
     }
+
+    private static func isEnd(_ level: Double) -> Bool { level < 0.001 || level > 0.999 }
 
     func stop() {
         camera.turnOff()

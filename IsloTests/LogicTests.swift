@@ -259,6 +259,18 @@ struct SoundTests {
         #expect(LevelMonitor.decode(0x0010_0A00) == nil) // Play/pause stays with macOS.
     }
 
+    @Test func tellsBrightnessKeysFromTheLightSensor() {
+        func byHand(_ change: Double, key: Double = 60, click: Double = 60, drag: Double = 60) -> Bool {
+            LevelMonitor.isByHand(change: change, sinceKey: key, sinceClick: click, sinceDrag: drag)
+        }
+        #expect(byHand(0.0625) && byHand(-0.0624995)) // One press, even if macOS doesn't say a key was used.
+        #expect(byHand(0.0156, key: 0.1) && byHand(-0.03, key: 0.2, click: 5)) // Smaller steps, right after a key.
+        #expect(byHand(0.01, key: 0.4, click: 0.4, drag: 0.02)) // Control Center's slider.
+        #expect(!byHand(0.01) && !byHand(-0.004) && !byHand(0.2)) // The room got lighter or darker.
+        #expect(!byHand(0.01, key: 0.3, click: 0.3)) // The same, just after an ordinary click.
+        #expect(!byHand(0, key: 0.1))
+    }
+
     @Test func readsHeadphoneBattery() throws {
         let json = #"{"SPBluetoothDataType":[{"device_connected":[{"Mouse":{}},{"My AirPods":{"device_batteryLevelLeft":"85 %","device_batteryLevelRight":"72%","device_batteryLevelCase":"40%"}}]}]}"#
         let battery = try #require(HeadphoneBattery.parse(Data(json.utf8), name: "My AirPods"))

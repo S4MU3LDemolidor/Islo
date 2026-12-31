@@ -5,6 +5,8 @@ enum Motion {
     static let open = Animation.spring(response: 0.44, dampingFraction: 0.76)
     static let close = Animation.spring(response: 0.36, dampingFraction: 0.9)
     static let morph = Animation.spring(response: 0.42, dampingFraction: 0.8)
+    /// Volume and brightness: quick enough for a key that's held down, with a little bounce when it stops.
+    static let level = Animation.spring(response: 0.3, dampingFraction: 0.66)
     static let press = Animation.spring(response: 0.25, dampingFraction: 0.6)
     /// For readings that change every couple of seconds. Short, so the screen can rest in between.
     static let meter = Animation.easeOut(duration: 0.35)
